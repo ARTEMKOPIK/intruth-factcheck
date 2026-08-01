@@ -1137,11 +1137,21 @@ function stopFactCheck() {
   console.log('[service-worker] stopped');
 }
 
+function getOffscreenDocumentPath() {
+  const manifest = chrome.runtime.getManifest?.();
+  const workerPath = manifest?.background?.service_worker
+    || 'src/background/service-worker-ex.js';
+  return workerPath.replace(
+    /\/background\/[^/]+$/,
+    '/offscreen/offscreen.html',
+  );
+}
+
 async function ensureOffscreenDocument() {
   const existing = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
   if (existing.length > 0) return;
   await chrome.offscreen.createDocument({
-    url: chrome.runtime.getURL('src/offscreen/offscreen.html'),
+    url: chrome.runtime.getURL(getOffscreenDocumentPath()),
     reasons: ['USER_MEDIA'],
     justification: 'Capture tab audio for Deepgram transcription',
   });

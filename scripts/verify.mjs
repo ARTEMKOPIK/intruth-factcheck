@@ -37,8 +37,8 @@ function assertFile(relativePath) {
   assert.ok(existsSync(absolute), `Missing extension file: ${relativePath}`);
 }
 
-function verifyHtmlReferences(relativeHtmlPath) {
-  const absoluteHtmlPath = path.join(EXTENSION_ROOT, relativeHtmlPath);
+function verifyHtmlReferencesFrom(manifestRoot, relativeHtmlPath) {
+  const absoluteHtmlPath = path.join(manifestRoot, relativeHtmlPath);
   const html = readFileSync(absoluteHtmlPath, 'utf8');
   const baseDirectory = path.dirname(absoluteHtmlPath);
 
@@ -50,6 +50,10 @@ function verifyHtmlReferences(relativeHtmlPath) {
       `${relativeHtmlPath} references missing file: ${reference}`,
     );
   }
+}
+
+function verifyHtmlReferences(relativeHtmlPath) {
+  verifyHtmlReferencesFrom(EXTENSION_ROOT, relativeHtmlPath);
 }
 
 function createServiceWorkerHarness() {
@@ -69,6 +73,11 @@ function createServiceWorkerHarness() {
     failOverlayStart: false,
     closeCount: 0,
     captureCount: 0,
+    manifest: {
+      background: {
+        service_worker: 'realtime-factcheck/src/background/service-worker-ex.js',
+      },
+    },
   };
 
   function response(data, status = 200) {
@@ -112,6 +121,7 @@ function createServiceWorkerHarness() {
       onMessage: { addListener() {} },
       onStartup: { addListener() {} },
       getContexts: async () => [],
+      getManifest: () => state.manifest,
       getPlatformInfo: async () => ({ os: 'linux' }),
       getURL: relativePath => relativePath,
       async sendMessage(message) {
@@ -203,6 +213,48 @@ await check('Manifest V3 и ссылки на файлы', async () => {
   assert.match(offscreenHtml, /offscreen-ex\.js/);
 });
 
+await check('загрузка расширения из корня репозитория', async () => {
+  const manifest = JSON.parse(readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+  const nestedManifest = JSON.parse(
+    readFileSync(path.join(EXTENSION_ROOT, 'manifest.json'), 'utf8'),
+  );
+
+  assert.equal(manifest.manifest_version, 3);
+  assert.equal(manifest.version, nestedManifest.version);
+  assert.equal(
+    manifest.background.service_worker,
+    'realtime-factcheck/src/background/service-worker-ex.js',
+  );
+  assert.ok(manifest.host_permissions.includes('https://opencode.ai/zen/*'));
+
+  const assertRootFile = relativePath => {
+    assert.ok(existsSync(path.join(ROOT, relativePath)), `Root manifest misses: ${relativePath}`);
+  };
+  assertRootFile(manifest.background.service_worker);
+  assertRootFile(manifest.action.default_popup);
+  Object.values(manifest.action.default_icon || {}).forEach(assertRootFile);
+  Object.values(manifest.icons || {}).forEach(assertRootFile);
+  for (const contentScript of manifest.content_scripts || []) {
+    [...(contentScript.js || []), ...(contentScript.css || [])].forEach(assertRootFile);
+  }
+
+  verifyHtmlReferencesFrom(ROOT, manifest.action.default_popup);
+  const offscreenPath = manifest.background.service_worker.replace(
+    /\/background\/[^/]+$/,
+    '/offscreen/offscreen.html',
+  );
+  assertRootFile(offscreenPath);
+
+  const withoutPrefix = value => value.replace(/^realtime-factcheck\//, '');
+  assert.equal(
+    withoutPrefix(manifest.background.service_worker),
+    nestedManifest.background.service_worker,
+  );
+  assert.equal(withoutPrefix(manifest.action.default_popup), nestedManifest.action.default_popup);
+  assert.deepEqual(manifest.permissions, nestedManifest.permissions);
+  assert.deepEqual(manifest.host_permissions, nestedManifest.host_permissions);
+});
+
 await check('DOM-контракт popup', async () => {
   const html = readFileSync(path.join(EXTENSION_ROOT, 'src/popup/popup.html'), 'utf8');
   const script = readFileSync(path.join(EXTENSION_ROOT, 'src/popup/popup.js'), 'utf8');
@@ -216,6 +268,20 @@ await check('DOM-контракт popup', async () => {
 });
 
 const harness = createServiceWorkerHarness();
+
+await check('offscreen-путь для корневого и вложенного manifest', async () => {
+  assert.equal(
+    harness.evaluate('getOffscreenDocumentPath()'),
+    'realtime-factcheck/src/offscreen/offscreen.html',
+  );
+  harness.state.manifest.background.service_worker = 'src/background/service-worker-ex.js';
+  assert.equal(
+    harness.evaluate('getOffscreenDocumentPath()'),
+    'src/offscreen/offscreen.html',
+  );
+  harness.state.manifest.background.service_worker =
+    'realtime-factcheck/src/background/service-worker-ex.js';
+});
 
 await check('системные промпты и Unicode-дедупликация', async () => {
   const evaluatePrompt = harness.evaluate('EVALUATE_PROMPT');
