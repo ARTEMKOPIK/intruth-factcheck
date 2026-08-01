@@ -156,7 +156,7 @@ function setButtonLoading(loading) {
     toggleSubtext.textContent = 'Connecting transcription and AI';
   } else if (!isActive) {
     toggleLabel.textContent = 'Start live fact-check';
-    toggleSubtext.textContent = 'Works on YouTube and Jubilee';
+    toggleSubtext.textContent = 'Works on any regular website';
     updateHint();
   }
 }
@@ -178,7 +178,7 @@ function setActive(active) {
     updateActiveSummary();
   } else {
     toggleLabel.textContent = 'Start live fact-check';
-    toggleSubtext.textContent = 'Works on YouTube and Jubilee';
+    toggleSubtext.textContent = 'Works on any regular website';
     updateHint();
   }
 }

@@ -154,7 +154,7 @@
         <circle cx="24" cy="24" r="12" fill="#070A12" fill-opacity="0.16"/>
         <path d="m21 19 7 5-7 5v-10Z" fill="white"/>
         <text x="44" y="21" fill="white" font-family="Inter,Segoe UI,sans-serif" font-size="8" font-weight="750">START LIVE FACT-CHECK</text>
-        <text x="44" y="33" fill="white" fill-opacity="0.6" font-family="Inter,Segoe UI,sans-serif" font-size="6.5">YouTube and Jubilee</text>
+        <text x="44" y="33" fill="white" fill-opacity="0.6" font-family="Inter,Segoe UI,sans-serif" font-size="6.5">Works on any website</text>
       </g>
     </g>
   </g>

@@ -170,8 +170,12 @@ function createServiceWorkerHarness() {
     activeTab: { id: 77, url: 'https://www.youtube.com/watch?v=test' },
     captureResponse: { ok: true },
     failOverlayStart: false,
+    failContentInjection: false,
     closeCount: 0,
     captureCount: 0,
+    readyTabs: new Set(),
+    injectedCss: [],
+    injectedScripts: [],
     manifest: {
       background: {
         service_worker: 'realtime-factcheck/src/background/service-worker-ex.js',
@@ -236,10 +240,27 @@ function createServiceWorkerHarness() {
       query: async () => [state.activeTab],
       async sendMessage(tabId, message) {
         tabMessages.push({ tabId, message });
+        if (message.type === 'PING_FACTCHECK') {
+          if (!state.readyTabs.has(tabId)) {
+            throw new Error('Could not establish connection. Receiving end does not exist.');
+          }
+          return { ready: true };
+        }
         if (state.failOverlayStart && message.type === 'START_FACTCHECK') {
           throw new Error('mock overlay injection failure');
         }
         return { ok: true };
+      },
+    },
+    scripting: {
+      async insertCSS(details) {
+        if (state.failContentInjection) throw new Error('mock protected page');
+        state.injectedCss.push(details);
+      },
+      async executeScript(details) {
+        if (state.failContentInjection) throw new Error('mock protected page');
+        state.injectedScripts.push(details);
+        state.readyTabs.add(details.target.tabId);
       },
     },
     tabCapture: {
@@ -291,9 +312,12 @@ await check('синтаксис JavaScript', async () => {
 await check('Manifest V3 и ссылки на файлы', async () => {
   const manifest = JSON.parse(readFileSync(path.join(EXTENSION_ROOT, 'manifest.json'), 'utf8'));
   assert.equal(manifest.manifest_version, 3);
-  assert.equal(manifest.version, '2.0.0');
+  assert.equal(manifest.version, '2.1.0');
   assert.equal(manifest.background.service_worker, 'src/background/service-worker-ex.js');
   assert.ok(manifest.host_permissions.includes('https://opencode.ai/zen/*'));
+  assert.ok(manifest.permissions.includes('scripting'));
+  assert.equal(manifest.content_scripts, undefined);
+  assert.equal(manifest.host_permissions.includes('<all_urls>'), false);
 
   assertFile(manifest.background.service_worker);
   assertFile(manifest.action.default_popup);
@@ -325,6 +349,9 @@ await check('загрузка расширения из корня репози�
     'realtime-factcheck/src/background/service-worker-ex.js',
   );
   assert.ok(manifest.host_permissions.includes('https://opencode.ai/zen/*'));
+  assert.ok(manifest.permissions.includes('scripting'));
+  assert.equal(manifest.content_scripts, undefined);
+  assert.equal(manifest.host_permissions.includes('<all_urls>'), false);
 
   const assertRootFile = relativePath => {
     assert.ok(existsSync(path.join(ROOT, relativePath)), `Root manifest misses: ${relativePath}`);
@@ -385,6 +412,8 @@ await check('дизайн-система и иконки InTruth 2.0', async () 
   for (const id of ['rtfc-claim-count', 'rtfc-verdict-count', 'rtfc-settings-drawer']) {
     assert.ok(overlayScript.includes(`id="${id}"`), `overlay markup misses #${id}`);
   }
+  assert.match(overlayScript, /PING_FACTCHECK/);
+  assert.match(overlayScript, /sendResponse\(\{ ready: true \}\)/);
   assert.match(reportScript, /Fact-check summary/);
   assert.match(reportScript, /@media print/);
 
@@ -481,18 +510,30 @@ await check('автономный и безопасный HTML-отчёт', asyn
 
 const harness = createServiceWorkerHarness();
 
-await check('offscreen-путь для корневого и вложенного manifest', async () => {
+await check('пути ресурсов для корневого и вложенного manifest', async () => {
   assert.equal(
     harness.evaluate('getOffscreenDocumentPath()'),
     'realtime-factcheck/src/offscreen/offscreen.html',
+  );
+  assert.equal(
+    harness.evaluate("getExtensionResourcePath('src/content/overlay.css')"),
+    'realtime-factcheck/src/content/overlay.css',
   );
   harness.state.manifest.background.service_worker = 'src/background/service-worker-ex.js';
   assert.equal(
     harness.evaluate('getOffscreenDocumentPath()'),
     'src/offscreen/offscreen.html',
   );
+  assert.equal(
+    harness.evaluate("getExtensionResourcePath('src/content/overlay.css')"),
+    'src/content/overlay.css',
+  );
   harness.state.manifest.background.service_worker =
     'realtime-factcheck/src/background/service-worker-ex.js';
+  assert.equal(harness.evaluate("isInjectableTabUrl('https://example.com/video')"), true);
+  assert.equal(harness.evaluate("isInjectableTabUrl('http://localhost:3000')"), true);
+  assert.equal(harness.evaluate("isInjectableTabUrl('chrome://extensions')"), false);
+  assert.equal(harness.evaluate("isInjectableTabUrl('file:///tmp/video.html')"), false);
 });
 
 await check('системные промпты и Unicode-дедупликация', async () => {
@@ -587,7 +628,7 @@ await check('выбор провайдера и модели', async () => {
   assert.equal(result, '{"route":"chat"}');
 });
 
-await check('безопасный старт и откат захвата', async () => {
+await check('любые видеосайты, динамическая загрузка и безопасный откат', async () => {
   harness.evaluate('stopFactCheck()');
   harness.state.storage.aiProvider = 'anthropic';
   harness.state.activeTab = { id: 77, url: 'https://www.youtube.com/watch?v=test' };
@@ -596,18 +637,64 @@ await check('безопасный старт и откат захвата', asyn
   assert.equal(harness.evaluate('isCapturing'), true);
   assert.ok(harness.runtimeMessages.some(message => message.type === 'START_CAPTURE'));
   assert.ok(harness.tabMessages.some(({ message }) => message.type === 'START_FACTCHECK'));
+  assert.deepEqual(
+    Array.from(harness.state.injectedCss.at(-1).files),
+    ['realtime-factcheck/src/content/overlay.css'],
+  );
+  assert.deepEqual(
+    Array.from(harness.state.injectedScripts.at(-1).files),
+    [
+      'realtime-factcheck/src/content/lexical-features.js',
+      'realtime-factcheck/src/content/session-export.js',
+      'realtime-factcheck/src/content/overlay.js',
+    ],
+  );
   harness.evaluate('stopFactCheck()');
   assert.equal(harness.evaluate('isCapturing'), false);
 
-  const capturesBeforeUnsupportedPage = harness.state.captureCount;
-  harness.state.activeTab = { id: 78, url: 'https://example.com/' };
+  harness.state.activeTab = { id: 78, url: 'https://video.example.com/watch/debate' };
+  await harness.evaluate('startFactCheck()');
+  assert.equal(harness.evaluate('isCapturing'), true);
+  assert.ok(harness.state.readyTabs.has(78));
+  harness.evaluate('stopFactCheck()');
+
+  harness.state.manifest.background.service_worker = 'src/background/service-worker-ex.js';
+  harness.state.activeTab = { id: 79, url: 'http://media.example.org/live' };
+  await harness.evaluate('startFactCheck()');
+  assert.deepEqual(
+    Array.from(harness.state.injectedCss.at(-1).files),
+    ['src/content/overlay.css'],
+  );
+  assert.deepEqual(
+    Array.from(harness.state.injectedScripts.at(-1).files),
+    [
+      'src/content/lexical-features.js',
+      'src/content/session-export.js',
+      'src/content/overlay.js',
+    ],
+  );
+  harness.evaluate('stopFactCheck()');
+  harness.state.manifest.background.service_worker =
+    'realtime-factcheck/src/background/service-worker-ex.js';
+
+  const capturesBeforeProtectedPage = harness.state.captureCount;
+  harness.state.activeTab = { id: 80, url: 'chrome://extensions/' };
   await assert.rejects(
     () => harness.evaluate('startFactCheck()'),
-    /supported YouTube or Jubilee page/,
+    /regular HTTP or HTTPS page/,
   );
-  assert.equal(harness.state.captureCount, capturesBeforeUnsupportedPage);
+  assert.equal(harness.state.captureCount, capturesBeforeProtectedPage);
 
-  harness.state.activeTab = { id: 79, url: 'https://www.youtube.com/watch?v=rollback' };
+  harness.state.activeTab = { id: 81, url: 'https://protected.example.com/video' };
+  harness.state.failContentInjection = true;
+  await assert.rejects(
+    () => harness.evaluate('startFactCheck()'),
+    /browser-protected page/,
+  );
+  assert.equal(harness.state.captureCount, capturesBeforeProtectedPage);
+  harness.state.failContentInjection = false;
+
+  harness.state.activeTab = { id: 82, url: 'https://www.youtube.com/watch?v=rollback' };
   harness.state.failOverlayStart = true;
   const closesBeforeFailure = harness.state.closeCount;
   await assert.rejects(

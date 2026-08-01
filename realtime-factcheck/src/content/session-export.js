@@ -244,7 +244,7 @@ function exportPDF() {
       </div>
     </div>
 
-    <footer class="report-footer"><span><strong>InTruth 2.0</strong> · Generated locally from your live session</span><span>${escapeHtml(pageTitle)}</span></footer>
+    <footer class="report-footer"><span><strong>InTruth 2.1</strong> · Generated locally from your live session</span><span>${escapeHtml(pageTitle)}</span></footer>
   </main>
 </body>
 </html>`;
