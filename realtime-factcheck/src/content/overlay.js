@@ -46,6 +46,7 @@ function shouldShowVerdict(verdict) {
 
 let panel = null;
 let transcriptFeedEl = null;
+let transcriptContentEl = null;
 let interimEl = null;
 let claimFeedEl = null;
 let verdictListEl = null;
@@ -56,18 +57,22 @@ const pendingCardTimes = new Map();
 // expire pending cards after 90 seconds
 setInterval(() => {
   const now = Date.now();
+  let changed = false;
   for (const [key, time] of pendingCardTimes) {
     if (now - time > 90000) {
       const card = pendingCards.get(key);
       if (card) {
         card.classList.remove('rtfc-verdict--pending');
+        card.classList.add('rtfc-verdict--expired');
         const verifying = card.querySelector('.rtfc-verifying');
         if (verifying) verifying.textContent = '⚠ unverified';
       }
       pendingCards.delete(key);
       pendingCardTimes.delete(key);
+      changed = true;
     }
   }
+  if (changed) updateSessionCounts();
 }, 15000);
 
 let lastTranscriptTimestamp = '';
@@ -197,13 +202,19 @@ function showSpeakerBanner(speakerId, sample) {
   const banner = document.createElement('div');
   banner.className = 'rtfc-speaker-banner';
   banner.innerHTML =
-    '<div class="rtfc-speaker-banner-text">New speaker detected — who is this?</div>' +
-    '<div class="rtfc-speaker-banner-sample">"' + escapeHtml(sample) + '..."</div>' +
+    '<div class="rtfc-speaker-banner-head">' +
+      '<span class="rtfc-speaker-banner-icon">' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M5.5 10.5V11a6.5 6.5 0 0 0 13 0v-.5M12 17.5V21M9.5 21h5"/></svg>' +
+      '</span>' +
+      '<div><div class="rtfc-speaker-banner-text">New voice detected</div>' +
+      '<div class="rtfc-speaker-banner-subtext">Assign this voice to a speaker</div></div>' +
+    '</div>' +
+    '<div class="rtfc-speaker-banner-sample">“' + escapeHtml(sample) + '…”</div>' +
     '<div class="rtfc-speaker-banner-buttons">' +
       speakers.map(name =>
         '<button class="rtfc-speaker-banner-btn" data-name="' + escapeHtml(name) + '" data-id="' + sid + '">' + escapeHtml(name) + '</button>'
       ).join('') +
-      '<button class="rtfc-speaker-banner-btn rtfc-speaker-banner-btn--skip" data-id="' + sid + '">Skip</button>' +
+      '<button class="rtfc-speaker-banner-btn rtfc-speaker-banner-btn--skip" data-id="' + sid + '">Not now</button>' +
     '</div>';
 
   banner.querySelectorAll('.rtfc-speaker-banner-btn').forEach(btn => {
@@ -248,12 +259,12 @@ function retryTagAllCards() {
     let tag = card.querySelector('.rtfc-speaker-tag');
     if (tag) {
       tag.textContent = name;
-      tag.style.background = getSpeakerColor(name);
+      tag.style.setProperty('--speaker-color', getSpeakerColor(name));
     } else {
       const color = getSpeakerColor(name);
       tag = document.createElement('div');
       tag.className = 'rtfc-speaker-tag';
-      tag.style.background = color;
+      tag.style.setProperty('--speaker-color', color);
       tag.textContent = name;
       card.insertBefore(tag, card.firstChild);
     }
@@ -329,9 +340,9 @@ function showError(message) {
   const toast = document.createElement('div');
   toast.className = 'rtfc-error-toast';
   toast.innerHTML =
-    '<span class="rtfc-error-icon">⚠</span>' +
-    '<span class="rtfc-error-msg">' + escapeHtml(message) + '</span>' +
-    '<button class="rtfc-error-close">✕</button>';
+    '<span class="rtfc-error-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5M12 17h.01"/><path d="M10.3 3.8 2.2 18a2 2 0 0 0 1.8 3h16a2 2 0 0 0 1.8-3L13.7 3.8a2 2 0 0 0-3.4 0Z"/></svg></span>' +
+    '<span class="rtfc-error-copy"><strong>Session issue</strong><span class="rtfc-error-msg">' + escapeHtml(message) + '</span></span>' +
+    '<button class="rtfc-error-close" type="button" aria-label="Dismiss error"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6 8 8M14 6l-8 8"/></svg></button>';
 
   toast.querySelector('.rtfc-error-close').addEventListener('click', () => toast.remove());
   panel.querySelector('#rtfc-header').insertAdjacentElement('afterend', toast);
@@ -348,71 +359,95 @@ function createPanel() {
 
   panel = document.createElement('div');
   panel.id = 'rtfc-panel';
+  panel.setAttribute('role', 'complementary');
+  panel.setAttribute('aria-label', 'InTruth live fact-checking panel');
   panel.innerHTML = [
     '<div id="rtfc-header">',
-      '<span><span class="rtfc-dot"></span>InTruth</span>',
+      '<div class="rtfc-brand-lockup">',
+        '<span class="rtfc-brand-mark">',
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="rtfc-shield" d="M12 2.5 20 5.7v6c0 4.9-3.2 8.7-8 10.5-4.8-1.8-8-5.6-8-10.5v-6L12 2.5Z"/><path class="rtfc-check" d="m8 12 2.5 2.5L16.5 8.5"/></svg>',
+        '</span>',
+        '<span class="rtfc-brand-copy"><strong>InTruth</strong><small><span class="rtfc-dot"></span>Live evidence scan</small></span>',
+      '</div>',
       '<div class="rtfc-header-actions">',
-        '<button id="rtfc-settings" title="Settings">⚙</button>',
-        '<button id="rtfc-export" title="Export session as PDF">↓ Export</button>',
-        '<button id="rtfc-close">✕</button>',
+        '<button class="rtfc-header-btn rtfc-header-btn--text" id="rtfc-export" type="button" title="Export session report">',
+          '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10M6.5 8.5 10 12l3.5-3.5M3 14v2.5A1.5 1.5 0 0 0 4.5 18h11a1.5 1.5 0 0 0 1.5-1.5V14"/></svg>',
+          '<span>Report</span>',
+        '</button>',
+        '<button class="rtfc-header-btn" id="rtfc-settings" type="button" title="Panel settings" aria-label="Panel settings" aria-expanded="false">',
+          '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.5"/><path d="M16.1 11.7a6.8 6.8 0 0 0 0-3.4l1.4-1.1-1.7-2.9-1.7.7a6.5 6.5 0 0 0-2.9-1.7L11 1.5H9l-.3 1.8A6.5 6.5 0 0 0 5.8 5l-1.7-.7-1.7 2.9 1.4 1.1a6.8 6.8 0 0 0 0 3.4l-1.4 1.1 1.7 2.9 1.7-.7a6.5 6.5 0 0 0 2.9 1.7l.3 1.8h2l.3-1.8a6.5 6.5 0 0 0 2.9-1.7l1.7.7 1.7-2.9-1.5-1.1Z"/></svg>',
+        '</button>',
+        '<button class="rtfc-header-btn" id="rtfc-close" type="button" title="Stop and close" aria-label="Stop and close">',
+          '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6 8 8M14 6l-8 8"/></svg>',
+        '</button>',
       '</div>',
     '</div>',
-    '<div id="rtfc-settings-drawer" style="display:none">',
+    '<div id="rtfc-settings-drawer" hidden>',
+      '<div class="rtfc-settings-heading"><div><strong>Panel preferences</strong><span>Personalize your live workspace</span></div><span class="rtfc-settings-badge">Saved</span></div>',
       '<div class="rtfc-setting-row">',
-        '<span class="rtfc-setting-label">Panel size</span>',
+        '<span class="rtfc-setting-label"><strong>Panel size</strong><small>Workspace width</small></span>',
         '<div class="rtfc-setting-options" data-setting="panelSize">',
-          '<button data-value="small">S</button>',
-          '<button data-value="medium">M</button>',
-          '<button data-value="large">L</button>',
+          '<button type="button" data-value="small">Compact</button>',
+          '<button type="button" data-value="medium">Comfort</button>',
+          '<button type="button" data-value="large">Wide</button>',
         '</div>',
       '</div>',
       '<div class="rtfc-setting-row">',
-        '<span class="rtfc-setting-label">Font size</span>',
+        '<span class="rtfc-setting-label"><strong>Text size</strong><small>Claims and evidence</small></span>',
         '<div class="rtfc-setting-options" data-setting="fontSize">',
-          '<button data-value="small">S</button>',
-          '<button data-value="normal">M</button>',
-          '<button data-value="large">L</button>',
+          '<button type="button" data-value="small">Small</button>',
+          '<button type="button" data-value="normal">Default</button>',
+          '<button type="button" data-value="large">Large</button>',
         '</div>',
       '</div>',
       '<div class="rtfc-setting-row">',
-        '<span class="rtfc-setting-label">Show verdicts</span>',
+        '<span class="rtfc-setting-label"><strong>Verdict filter</strong><small>Choose visible results</small></span>',
         '<div class="rtfc-setting-options" data-setting="verdictFilter">',
-          '<button data-value="all">All</button>',
-          '<button data-value="flagged">FALSE / MISLEADING</button>',
-          '<button data-value="accurate">TRUE / SUBST. TRUE</button>',
+          '<button type="button" data-value="all">All</button>',
+          '<button type="button" data-value="flagged">Flagged</button>',
+          '<button type="button" data-value="accurate">Accurate</button>',
         '</div>',
       '</div>',
     '</div>',
     '<div id="rtfc-body">',
-      '<div id="rtfc-transcript-section">',
-        '<div class="rtfc-section-header">',
-          '<span class="rtfc-section-label">Transcript</span>',
-          '<button class="rtfc-toggle-btn" id="rtfc-transcript-toggle">▾</button>',
-        '</div>',
-        '<div id="rtfc-transcript-feed"></div>',
-        '<p id="rtfc-interim"></p>',
+      '<div class="rtfc-session-overview">',
+        '<div class="rtfc-overview-state"><span class="rtfc-wave"><i></i><i></i><i></i><i></i></span><span><strong>Listening</strong><small>Audio from this tab</small></span></div>',
+        '<div class="rtfc-overview-stat"><strong id="rtfc-claim-count">0</strong><span>claims</span></div>',
+        '<div class="rtfc-overview-stat"><strong id="rtfc-verdict-count">0</strong><span>verified</span></div>',
       '</div>',
-      '<div id="rtfc-claims-section">',
+      '<section class="rtfc-workspace-section" id="rtfc-transcript-section">',
         '<div class="rtfc-section-header">',
-          '<span class="rtfc-section-label">Claims</span>',
+          '<div class="rtfc-section-title"><span class="rtfc-section-icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h12M4 8h8M4 12h12M4 16h6"/></svg></span><span><strong>Live transcript</strong><small>Speech appears as it is detected</small></span></div>',
+          '<button class="rtfc-toggle-btn" type="button" id="rtfc-transcript-toggle" aria-label="Collapse transcript" aria-expanded="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg></button>',
         '</div>',
-        '<ul id="rtfc-claim-feed"></ul>',
-      '</div>',
-      '<div id="rtfc-verdicts-section">',
+        '<div id="rtfc-transcript-content">',
+          '<div id="rtfc-transcript-feed"><span class="rtfc-transcript-placeholder">Waiting for speech…</span></div>',
+          '<p id="rtfc-interim"></p>',
+        '</div>',
+      '</section>',
+      '<section class="rtfc-workspace-section" id="rtfc-claims-section">',
         '<div class="rtfc-section-header">',
-          '<span class="rtfc-section-label">Verdicts</span>',
-          '<div id="rtfc-speaker-editor"></div>',
+          '<div class="rtfc-section-title"><span class="rtfc-section-icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 17 6v5c0 3.5-2.7 5.8-7 7-4.3-1.2-7-3.5-7-7V6l7-3.5Z"/><path d="m7 10 2 2 4-4"/></svg></span><span><strong>Detected claims</strong><small>Check-worthy statements</small></span></div>',
         '</div>',
+        '<ul id="rtfc-claim-feed"><li class="rtfc-claim-empty"><span></span>New claims will appear here</li></ul>',
+      '</section>',
+      '<section class="rtfc-workspace-section rtfc-verdict-workspace" id="rtfc-verdicts-section">',
+        '<div class="rtfc-section-header">',
+          '<div class="rtfc-section-title"><span class="rtfc-section-icon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16.5h14M5 14V8M10 14V4M15 14v-3"/></svg></span><span><strong>Evidence verdicts</strong><small>AI analysis grounded in sources</small></span></div>',
+        '</div>',
+        '<div id="rtfc-speaker-editor"></div>',
         '<div id="rtfc-verdicts">',
-          '<p class="rtfc-empty">Verdicts will appear here...</p>',
+          '<div class="rtfc-empty"><span class="rtfc-empty-visual"><i></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 4.9 12L21 21"/><path d="m8.5 11.5 2 2 4-4"/></svg></span><strong>Scanning for verifiable claims</strong><span>InTruth will show evidence-backed results here.</span></div>',
         '</div>',
-      '</div>',
+      '</section>',
+      '<div class="rtfc-panel-footer"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.5h.01"/></svg><span>AI-assisted analysis can be wrong. Always open and verify the original sources.</span></div>',
     '</div>',
   ].join('');
 
   document.body.appendChild(panel);
 
   transcriptFeedEl = panel.querySelector('#rtfc-transcript-feed');
+  transcriptContentEl = panel.querySelector('#rtfc-transcript-content');
   interimEl        = panel.querySelector('#rtfc-interim');
   claimFeedEl      = panel.querySelector('#rtfc-claim-feed');
   verdictListEl    = panel.querySelector('#rtfc-verdicts');
@@ -422,9 +457,12 @@ function createPanel() {
     removePanel();
   });
 
-  panel.querySelector('#rtfc-settings').addEventListener('click', () => {
+  panel.querySelector('#rtfc-settings').addEventListener('click', (event) => {
     const drawer = panel.querySelector('#rtfc-settings-drawer');
-    drawer.style.display = drawer.style.display === 'none' ? 'block' : 'none';
+    const isOpening = drawer.hidden;
+    drawer.hidden = !isOpening;
+    event.currentTarget.classList.toggle('active', isOpening);
+    event.currentTarget.setAttribute('aria-expanded', String(isOpening));
   });
 
   panel.querySelectorAll('.rtfc-setting-options').forEach(group => {
@@ -450,9 +488,11 @@ function createPanel() {
 
   panel.querySelector('#rtfc-transcript-toggle').addEventListener('click', () => {
     transcriptCollapsed = !transcriptCollapsed;
-    transcriptFeedEl.style.display = transcriptCollapsed ? 'none' : '';
-    interimEl.style.display = transcriptCollapsed ? 'none' : '';
-    panel.querySelector('#rtfc-transcript-toggle').textContent = transcriptCollapsed ? '▸' : '▾';
+    transcriptContentEl.hidden = transcriptCollapsed;
+    const button = panel.querySelector('#rtfc-transcript-toggle');
+    button.classList.toggle('collapsed', transcriptCollapsed);
+    button.setAttribute('aria-expanded', String(!transcriptCollapsed));
+    button.setAttribute('aria-label', transcriptCollapsed ? 'Expand transcript' : 'Collapse transcript');
   });
 }
 
@@ -460,6 +500,7 @@ function removePanel() {
   panel?.remove();
   panel = null;
   transcriptFeedEl = null;
+  transcriptContentEl = null;
   interimEl = null;
   claimFeedEl = null;
   verdictListEl = null;
@@ -478,9 +519,22 @@ function removePanel() {
   seenSpeakers.clear();
 }
 
+function updateSessionCounts() {
+  if (!panel) return;
+  const claimCount = claimFeedEl?.querySelectorAll('.rtfc-claim-bullet').length || 0;
+  const verdictCount = verdictListEl?.querySelectorAll(
+    '.rtfc-verdict:not(.rtfc-verdict--pending):not(.rtfc-verdict--expired)',
+  ).length || 0;
+  const claimCountEl = panel.querySelector('#rtfc-claim-count');
+  const verdictCountEl = panel.querySelector('#rtfc-verdict-count');
+  if (claimCountEl) claimCountEl.textContent = String(claimCount);
+  if (verdictCountEl) verdictCountEl.textContent = String(verdictCount);
+}
+
 // ── Transcript ────────────────────────────────────────────────────────────────
 function addTranscriptText(text) {
   if (!transcriptFeedEl) return;
+  transcriptFeedEl.querySelector('.rtfc-transcript-placeholder')?.remove();
   const span = document.createElement('span');
   span.textContent = text + ' ';
   span.className = 'rtfc-transcript-word';
@@ -501,11 +555,13 @@ function clearInterim() {
 // ── Claims ────────────────────────────────────────────────────────────────────
 function addClaimBullet(claim) {
   if (!claimFeedEl) return;
+  claimFeedEl.querySelector('.rtfc-claim-empty')?.remove();
   const li = document.createElement('li');
   li.className = 'rtfc-claim-bullet rtfc-claim-bullet--pending';
   li.dataset.claim = claim.toLowerCase().slice(0, 40);
   li.textContent = claim;
   claimFeedEl.appendChild(li);
+  updateSessionCounts();
   return li;
 }
 
@@ -537,10 +593,9 @@ function colorForVerdict(verdict, confidence) {
   return 'grey';
 }
 
-function buildLexicalRows(lexical) {
-  if (!lexical) return '';
+function buildLexicalRows(lexical, summary) {
   const rows = [];
-  const r = lexical.rates || {};
+  const r = lexical?.rates || {};
   if (r.hedging > 0)
     rows.push('<div class="rtfc-conviction-row"><span class="rtfc-conviction-label">Hedging language:</span> ' + r.hedging + '% rate — e.g. "I think", "maybe", "probably"</div>');
   if (r.certainty > 0)
@@ -553,9 +608,15 @@ function buildLexicalRows(lexical) {
     rows.push('<div class="rtfc-conviction-row"><span class="rtfc-conviction-label">Qualifying words:</span> ' + r.exclusive + '% rate — e.g. "but", "except"</div>');
   if (r.firstPersonSg > 0)
     rows.push('<div class="rtfc-conviction-row"><span class="rtfc-conviction-label">First-person singular:</span> ' + r.firstPersonSg + '% rate</div>');
-  if (lexical.wordsPerSecond != null) {
+  if (lexical?.wordsPerSecond != null) {
     const rateDesc = lexical.wordsPerSecond > 3.5 ? 'fast' : lexical.wordsPerSecond < 2 ? 'slow' : 'moderate';
     rows.push('<div class="rtfc-conviction-row"><span class="rtfc-conviction-label">Speech rate:</span> ' + lexical.wordsPerSecond + ' w/s (' + rateDesc + ')</div>');
+  }
+  if (summary) {
+    rows.push('<div class="rtfc-conviction-summary">' + escapeHtml(summary) + '</div>');
+  }
+  if (!rows.length) {
+    rows.push('<div class="rtfc-conviction-summary">No strong lexical markers were detected.</div>');
   }
   return rows.join('');
 }
@@ -596,7 +657,7 @@ function buildCard(result) {
       : '<span class="rtfc-source-text">' + escapeHtml(url) + '</span>';
   }).join('');
 
-  const lexicalRows = buildLexicalRows(result.lexical);
+  const lexicalRows = buildLexicalRows(result.lexical, result.speaker_confidence_explanation);
 
   // speaker tag — only show when ALL speakers have been confirmed by user
   // prevents wrong tags on cards detected before diarization stabilized
@@ -605,40 +666,47 @@ function buildCard(result) {
     const name = getSpeakerNameForCard(result);
     if (name) {
       const color = getSpeakerColor(name);
-      speakerTag = '<div class="rtfc-speaker-tag" style="background:' + color + '">' + escapeHtml(name) + '</div>';
+      speakerTag = '<div class="rtfc-speaker-tag" style="--speaker-color:' + color + '">' + escapeHtml(name) + '</div>';
     }
   }
 
   card.innerHTML = [
     speakerTag,
     '<div class="rtfc-verdict-header">',
-      '<span class="rtfc-badge rtfc-badge--' + color + '">' + escapeHtml(result.verdict) + '</span>',
-      result.pending ? '<span class="rtfc-verifying">⟳ verifying...</span>' : '',
-      '<span class="rtfc-confidence-right">' + escapeHtml(result.confidence) + ' certainty</span>',
-      result._timestamp ? '<span class="rtfc-timestamp">⏱ ' + escapeHtml(result._timestamp) + '</span>' : '',
-    '</div>',
-    '<p class="rtfc-claim">"' + escapeHtml(result.claim) + '"</p>',
-    '<p class="rtfc-explanation">' + escapeHtml(result.explanation) + '</p>',
-    '<div class="rtfc-speaker-confidence">',
-      '<button class="rtfc-speaker-toggle">',
-        '<span class="rtfc-speaker-dot rtfc-speaker-dot--' + convictionColor + '"></span>',
-        'Speaker conviction: ' + escapeHtml(result.speaker_confidence || 'N/A'),
-        '<span class="rtfc-speaker-arrow">▾</span>',
-      '</button>',
-      '<div class="rtfc-speaker-explanation" style="display:none">',
-        lexicalRows,
+      '<div class="rtfc-verdict-status">',
+        '<span class="rtfc-badge rtfc-badge--' + color + '"><i></i>' + escapeHtml(result.verdict) + '</span>',
+        result.pending ? '<span class="rtfc-verifying"><i></i>Checking sources</span>' : '',
+      '</div>',
+      '<div class="rtfc-verdict-meta">',
+        '<span class="rtfc-confidence-right">' + escapeHtml(result.confidence || 'N/A') + ' confidence</span>',
+        result._timestamp ? '<span class="rtfc-timestamp"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6.5"/><path d="M9 5.5V9l2.5 1.5"/></svg>' + escapeHtml(result._timestamp) + '</span>' : '',
       '</div>',
     '</div>',
-    (sourcesHTML && sourcesHTML.trim()) ? '<div class="rtfc-sources">' + sourcesHTML + '</div>' : '',
+    '<div class="rtfc-claim-block"><span class="rtfc-quote-mark">“</span><p class="rtfc-claim">' + escapeHtml(result.claim) + '</p></div>',
+    '<div class="rtfc-explanation-block"><span class="rtfc-explanation-label">Analysis</span><p class="rtfc-explanation">' + escapeHtml(result.explanation) + '</p></div>',
+    '<div class="rtfc-card-footer">',
+      '<div class="rtfc-speaker-confidence">',
+        '<button class="rtfc-speaker-toggle" type="button" aria-expanded="false">',
+          '<span class="rtfc-speaker-dot rtfc-speaker-dot--' + convictionColor + '"></span>',
+          '<span>Speaker conviction</span><strong>' + escapeHtml(result.speaker_confidence || 'N/A') + '</strong>',
+          '<span class="rtfc-speaker-arrow"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m5 6 3 3 3-3"/></svg></span>',
+        '</button>',
+        '<div class="rtfc-speaker-explanation" hidden>',
+          lexicalRows,
+        '</div>',
+      '</div>',
+      (sourcesHTML && sourcesHTML.trim()) ? '<div class="rtfc-sources"><span class="rtfc-sources-label">Sources</span>' + sourcesHTML + '</div>' : '',
+    '</div>',
   ].join('');
 
   const toggleBtn = card.querySelector('.rtfc-speaker-toggle');
   const reasons   = card.querySelector('.rtfc-speaker-explanation');
   const arrow     = card.querySelector('.rtfc-speaker-arrow');
   toggleBtn.addEventListener('click', () => {
-    const open = reasons.style.display === 'none';
-    reasons.style.display = open ? 'block' : 'none';
-    arrow.textContent = open ? '▴' : '▾';
+    const open = reasons.hidden;
+    reasons.hidden = !open;
+    toggleBtn.setAttribute('aria-expanded', String(open));
+    arrow.classList.toggle('open', open);
   });
 
   // click anywhere on card (except links/buttons) to seek video to timestamp
@@ -646,7 +714,18 @@ function buildCard(result) {
     if (e.target.closest('a, button')) return; // don't intercept source links or buttons
     if (result._timestamp) seekVideo(result._timestamp);
   });
-  if (result._timestamp) card.style.cursor = 'pointer';
+  if (result._timestamp) {
+    card.style.cursor = 'pointer';
+    card.tabIndex = 0;
+    card.setAttribute('role', 'button');
+    card.setAttribute('aria-label', `Jump to ${result._timestamp}: ${result.claim}`);
+    card.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        seekVideo(result._timestamp);
+      }
+    });
+  }
 
   return card;
 }
@@ -705,6 +784,14 @@ function refilterVerdicts() {
   });
 }
 
+function logGroundedVerdict(result) {
+  const confirmedSpeaker = getSpeakerNameForCard(result);
+  logVerdict({
+    ...result,
+    speaker: confirmedSpeaker || result.speaker || null,
+  });
+}
+
 function addVerdict(result) {
   if (!verdictListEl) return;
   verdictListEl.querySelector('.rtfc-empty')?.remove();
@@ -726,10 +813,11 @@ function addVerdict(result) {
     pendingCards.set(key, card);
     pendingCardTimes.set(key, Date.now());
   } else {
-    logVerdict(result);
+    logGroundedVerdict(result);
   }
   if (!shouldShowVerdict(result.verdict)) card.style.display = 'none';
   verdictListEl.prepend(card);
+  updateSessionCounts();
 }
 
 
@@ -796,10 +884,11 @@ function updateVerdict(result) {
     verdictListEl?.prepend(newCard);
   }
   applyVerdictToBullet(result.claim, result.verdict, result.confidence);
-  logVerdict(result);
+  logGroundedVerdict(result);
   // annotate sources with bias ratings
   if (newCard) annotateBias(newCard);
   sortVerdictCards();
+  updateSessionCounts();
 }
 
 function dropVerdict(claim, fastClaim) {
@@ -814,13 +903,14 @@ function dropVerdict(claim, fastClaim) {
       break;
     }
   }
+  updateSessionCounts();
 }
 
 function makeDraggable(panel) {
   const header = panel.querySelector('#rtfc-header');
   let isDragging = false, startX, startY, startLeft, startTop;
   header.addEventListener('mousedown', (e) => {
-    if (e.target.id === 'rtfc-close' || e.target.id === 'rtfc-export') return;
+    if (e.target.closest('button')) return;
     isDragging = true;
     startX = e.clientX; startY = e.clientY;
     const rect = panel.getBoundingClientRect();

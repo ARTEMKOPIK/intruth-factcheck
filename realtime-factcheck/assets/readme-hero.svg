@@ -1,0 +1,161 @@
+<svg width="1200" height="620" viewBox="0 0 1200 620" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="background" x1="84" y1="18" x2="1124" y2="620" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#151A2C"/>
+      <stop offset="0.52" stop-color="#0B0F1A"/>
+      <stop offset="1" stop-color="#070A12"/>
+    </linearGradient>
+    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#9B8AFF"/>
+      <stop offset="0.52" stop-color="#7057F5"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="button" x1="688" y1="0" x2="1010" y2="0" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7256F5"/>
+      <stop offset="1" stop-color="#327ECF"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="translate(1022 34) rotate(132) scale(378 357)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7057F5" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#7057F5" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" stroke="white" stroke-opacity="0.035"/>
+    </pattern>
+    <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="24" stdDeviation="28" flood-color="#000" flood-opacity="0.42"/>
+    </filter>
+    <filter id="softShadow" x="-30%" y="-30%" width="160%" height="180%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#000" flood-opacity="0.32"/>
+    </filter>
+    <clipPath id="canvasClip"><rect width="1200" height="620" rx="30"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#canvasClip)">
+    <rect width="1200" height="620" rx="30" fill="url(#background)"/>
+    <rect width="1200" height="620" fill="url(#grid)"/>
+    <circle cx="1050" cy="28" r="378" fill="url(#glow)"/>
+    <circle cx="-82" cy="520" r="270" fill="#22D3EE" fill-opacity="0.045"/>
+
+    <g transform="translate(68 58)">
+      <g>
+        <rect width="54" height="54" rx="17" fill="url(#brand)"/>
+        <path d="M27 10.5 42 16.2v11.1c0 9.1-5.9 16.2-15 19.5-9.1-3.3-15-10.4-15-19.5V16.2L27 10.5Z" fill="#11172A" fill-opacity="0.78"/>
+        <path d="m20.5 27.2 4.7 4.7 9.4-9.6" stroke="white" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <text x="68" y="23" fill="#F7F8FC" font-family="Inter,Segoe UI,sans-serif" font-size="21" font-weight="750" letter-spacing="-0.5">InTruth</text>
+      <text x="68" y="42" fill="#667085" font-family="Inter,Segoe UI,sans-serif" font-size="11" font-weight="600">LIVE FACT-CHECKING</text>
+    </g>
+
+    <g transform="translate(68 186)">
+      <rect width="145" height="27" rx="13.5" fill="#7C5CFF" fill-opacity="0.11" stroke="#9B8AFF" stroke-opacity="0.24"/>
+      <circle cx="16" cy="13.5" r="3" fill="#9B8AFF"/>
+      <text x="28" y="17" fill="#AFA3FF" font-family="Inter,Segoe UI,sans-serif" font-size="9" font-weight="750" letter-spacing="1.1">ИНТЕРФЕЙС 2.0</text>
+      <text x="0" y="82" fill="#F7F8FC" font-family="Inter,Segoe UI,sans-serif" font-size="43" font-weight="780" letter-spacing="-1.9">Факты — в момент,</text>
+      <text x="0" y="130" fill="#F7F8FC" font-family="Inter,Segoe UI,sans-serif" font-size="43" font-weight="780" letter-spacing="-1.9">когда они звучат.</text>
+      <text x="0" y="176" fill="#98A2B7" font-family="Inter,Segoe UI,sans-serif" font-size="15" font-weight="450">Новый цельный дизайн popup, панели поверх видео</text>
+      <text x="0" y="199" fill="#98A2B7" font-family="Inter,Segoe UI,sans-serif" font-size="15" font-weight="450">и автономного отчёта — быстрее, яснее, удобнее.</text>
+
+      <g transform="translate(0 240)">
+        <rect width="150" height="36" rx="10" fill="white" fill-opacity="0.04" stroke="white" stroke-opacity="0.08"/>
+        <circle cx="18" cy="18" r="4" fill="#3DDC97"/>
+        <text x="31" y="22" fill="#B9C2D4" font-family="Inter,Segoe UI,sans-serif" font-size="10" font-weight="650">LIVE TRANSCRIPT</text>
+        <rect x="160" width="168" height="36" rx="10" fill="white" fill-opacity="0.04" stroke="white" stroke-opacity="0.08"/>
+        <circle cx="178" cy="18" r="4" fill="#22D3EE"/>
+        <text x="191" y="22" fill="#B9C2D4" font-family="Inter,Segoe UI,sans-serif" font-size="10" font-weight="650">EVIDENCE VERDICTS</text>
+      </g>
+    </g>
+
+    <g transform="translate(611 54)" filter="url(#shadow)">
+      <rect width="360" height="512" rx="25" fill="#0D1220" stroke="#FFFFFF" stroke-opacity="0.1"/>
+      <rect x="1" y="1" width="358" height="72" rx="24" fill="#141A2A"/>
+      <path d="M1 72.5H359" stroke="#FFFFFF" stroke-opacity="0.075"/>
+      <g transform="translate(18 17)">
+        <rect width="38" height="38" rx="12" fill="url(#brand)"/>
+        <path d="M19 7.5 30 12v8.1c0 6.6-4.3 11.8-11 14.2-6.7-2.4-11-7.6-11-14.2V12L19 7.5Z" fill="#11172A" fill-opacity="0.8"/>
+        <path d="m14.2 19.7 3.3 3.2 6.7-6.8" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="50" y="15" fill="#F7F8FC" font-family="Inter,Segoe UI,sans-serif" font-size="14" font-weight="740">InTruth</text>
+        <circle cx="53" cy="29" r="2.5" fill="#3DDC97"/>
+        <text x="61" y="32" fill="#778398" font-family="Inter,Segoe UI,sans-serif" font-size="8" font-weight="600">LIVE EVIDENCE SCAN</text>
+      </g>
+      <g transform="translate(18 88)">
+        <rect width="324" height="59" rx="14" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.07"/>
+        <g transform="translate(14 14)">
+          <rect width="78" height="31" rx="9" fill="#3DDC97" fill-opacity="0.08"/>
+          <path d="M10 19v-6M15 22V10M20 19v-6M25 21V11" stroke="#60E3AC" stroke-width="2" stroke-linecap="round"/>
+          <text x="34" y="15" fill="#DCE2EB" font-family="Inter,Segoe UI,sans-serif" font-size="8" font-weight="700">LISTENING</text>
+          <text x="34" y="25" fill="#667085" font-family="Inter,Segoe UI,sans-serif" font-size="6.5">AUDIO FROM TAB</text>
+        </g>
+        <text x="228" y="27" fill="#F7F8FC" font-family="Inter,Segoe UI,sans-serif" font-size="17" font-weight="750">2</text>
+        <text x="223" y="40" fill="#667085" font-family="Inter,Segoe UI,sans-serif" font-size="6.5">CLAIMS</text>
+        <text x="288" y="27" fill="#F7F8FC" font-family="Inter,Segoe UI,sans-serif" font-size="17" font-weight="750">1</text>
+        <text x="278" y="40" fill="#667085" font-family="Inter,Segoe UI,sans-serif" font-size="6.5">VERIFIED</text>
+      </g>
+
+      <g transform="translate(18 161)">
+        <text x="0" y="10" fill="#9AA4B6" font-family="Inter,Segoe UI,sans-serif" font-size="8" font-weight="750" letter-spacing="0.5">LIVE TRANSCRIPT</text>
+        <rect y="20" width="324" height="52" rx="11" fill="#090D16" stroke="#FFFFFF" stroke-opacity="0.06"/>
+        <text x="12" y="41" fill="#AAB3C3" font-family="Inter,Segoe UI,sans-serif" font-size="8.5">The economy added more than two million jobs.</text>
+        <text x="12" y="57" fill="#5F6A80" font-family="Inter,Segoe UI,sans-serif" font-size="8.5">External evidence is being checked in real time…</text>
+      </g>
+
+      <g transform="translate(18 253)">
+        <text x="0" y="10" fill="#9AA4B6" font-family="Inter,Segoe UI,sans-serif" font-size="8" font-weight="750" letter-spacing="0.5">EVIDENCE VERDICTS</text>
+        <rect y="20" width="324" height="203" rx="15" fill="#121A27" stroke="#33D6C2" stroke-opacity="0.22"/>
+        <rect y="33" width="3" height="177" rx="1.5" fill="#33D6C2"/>
+        <g transform="translate(13 34)">
+          <rect width="103" height="22" rx="7" fill="#33D6C2" fill-opacity="0.09" stroke="#33D6C2" stroke-opacity="0.2"/>
+          <circle cx="10" cy="11" r="2.5" fill="#33D6C2"/>
+          <text x="18" y="14" fill="#5BE2D2" font-family="Inter,Segoe UI,sans-serif" font-size="7" font-weight="780">SUBSTANTIALLY TRUE</text>
+          <text x="228" y="14" fill="#667085" font-family="Inter,Segoe UI,sans-serif" font-size="7">HIGH CONFIDENCE</text>
+          <text x="0" y="48" fill="#DDE3EC" font-family="Inter,Segoe UI,sans-serif" font-size="11" font-weight="650">“The economy added more than two</text>
+          <text x="0" y="64" fill="#DDE3EC" font-family="Inter,Segoe UI,sans-serif" font-size="11" font-weight="650">million jobs last year.”</text>
+          <rect y="78" width="298" height="62" rx="9" fill="#070A12" fill-opacity="0.42" stroke="#FFFFFF" stroke-opacity="0.055"/>
+          <text x="10" y="94" fill="#596378" font-family="Inter,Segoe UI,sans-serif" font-size="6.5" font-weight="750" letter-spacing="0.6">ANALYSIS</text>
+          <text x="10" y="110" fill="#99A3B6" font-family="Inter,Segoe UI,sans-serif" font-size="8">Official labor statistics support the overall direction,</text>
+          <text x="10" y="125" fill="#99A3B6" font-family="Inter,Segoe UI,sans-serif" font-size="8">though the exact period needs additional context.</text>
+          <text x="0" y="164" fill="#667085" font-family="Inter,Segoe UI,sans-serif" font-size="7">SOURCES</text>
+          <rect x="47" y="151" width="58" height="20" rx="6" fill="#22D3EE" fill-opacity="0.08" stroke="#22D3EE" stroke-opacity="0.17"/>
+          <text x="57" y="164" fill="#65DDED" font-family="Inter,Segoe UI,sans-serif" font-size="7" font-weight="650">SOURCE 1 ↗</text>
+        </g>
+      </g>
+    </g>
+
+    <g transform="translate(946 116)" filter="url(#softShadow)">
+      <rect width="206" height="388" rx="21" fill="#0D1220" stroke="#FFFFFF" stroke-opacity="0.11"/>
+      <g transform="translate(15 15)">
+        <rect width="30" height="30" rx="10" fill="url(#brand)"/>
+        <text x="39" y="13" fill="#F7F8FC" font-family="Inter,Segoe UI,sans-serif" font-size="11" font-weight="750">InTruth</text>
+        <text x="39" y="25" fill="#667085" font-family="Inter,Segoe UI,sans-serif" font-size="6.5">LIVE FACT-CHECKING</text>
+        <rect x="132" y="3" width="44" height="22" rx="11" fill="#FFFFFF" fill-opacity="0.04" stroke="#FFFFFF" stroke-opacity="0.08"/>
+        <circle cx="143" cy="14" r="2.5" fill="#667085"/>
+        <text x="150" y="16.5" fill="#8A94A6" font-family="Inter,Segoe UI,sans-serif" font-size="6.5">READY</text>
+      </g>
+      <g transform="translate(15 67)">
+        <text x="0" y="10" fill="#9B8AFF" font-family="Inter,Segoe UI,sans-serif" font-size="6.5" font-weight="750" letter-spacing="0.7">AI-ASSISTED VERIFICATION</text>
+        <text x="0" y="36" fill="#F7F8FC" font-family="Inter,Segoe UI,sans-serif" font-size="18" font-weight="770" letter-spacing="-0.6">Check claims as</text>
+        <text x="0" y="57" fill="#F7F8FC" font-family="Inter,Segoe UI,sans-serif" font-size="18" font-weight="770" letter-spacing="-0.6">they’re spoken.</text>
+      </g>
+      <g transform="translate(15 148)">
+        <rect width="176" height="160" rx="15" fill="#121827" stroke="#FFFFFF" stroke-opacity="0.08"/>
+        <text x="12" y="20" fill="#8A94A6" font-family="Inter,Segoe UI,sans-serif" font-size="6.5" font-weight="750" letter-spacing="0.6">SESSION SETUP</text>
+        <text x="12" y="43" fill="#C7CEDE" font-family="Inter,Segoe UI,sans-serif" font-size="7">AI PROVIDER</text>
+        <rect x="12" y="51" width="152" height="32" rx="9" fill="#070A12" fill-opacity="0.55" stroke="#FFFFFF" stroke-opacity="0.08"/>
+        <circle cx="26" cy="67" r="4" fill="#8B78FF"/>
+        <text x="36" y="70" fill="#E5E8EF" font-family="Inter,Segoe UI,sans-serif" font-size="8">OpenCode Zen</text>
+        <text x="12" y="102" fill="#C7CEDE" font-family="Inter,Segoe UI,sans-serif" font-size="7">TRANSCRIPT LANGUAGE</text>
+        <rect x="12" y="110" width="152" height="32" rx="9" fill="#070A12" fill-opacity="0.55" stroke="#FFFFFF" stroke-opacity="0.08"/>
+        <rect x="23" y="121" width="15" height="10" rx="1.5" fill="white"/>
+        <path d="M23 124.3H38V127.7H23Z" fill="#2F69C9"/>
+        <path d="M23 127.7H38V131H23Z" fill="#DB4B57"/>
+        <text x="45" y="130" fill="#E5E8EF" font-family="Inter,Segoe UI,sans-serif" font-size="8">Русский</text>
+      </g>
+      <g transform="translate(15 323)">
+        <rect width="176" height="48" rx="13" fill="url(#button)"/>
+        <circle cx="24" cy="24" r="12" fill="#070A12" fill-opacity="0.16"/>
+        <path d="m21 19 7 5-7 5v-10Z" fill="white"/>
+        <text x="44" y="21" fill="white" font-family="Inter,Segoe UI,sans-serif" font-size="8" font-weight="750">START LIVE FACT-CHECK</text>
+        <text x="44" y="33" fill="white" fill-opacity="0.6" font-family="Inter,Segoe UI,sans-serif" font-size="6.5">YouTube and Jubilee</text>
+      </g>
+    </g>
+  </g>
+</svg>

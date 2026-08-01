@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "InTruth",
-  "version": "1.4.0",
-  "description": "Real-time fact-checking of political speech and debates",
+  "version": "2.0.0",
+  "description": "Modern real-time fact-checking with evidence-backed AI verdicts",
 
   "permissions": [
     "activeTab",
