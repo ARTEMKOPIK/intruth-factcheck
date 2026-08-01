@@ -1,33 +1,88 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>InTruth</title>
   <link rel="stylesheet" href="popup.css"/>
 </head>
 <body>
-  <div class="popup">
-    <div class="header">
-      <span class="logo">⬡</span>
-      <span class="title">InTruth</span>
-    </div>
-
-    <div class="status" id="status">Inactive</div>
-
-    <div class="keys-section" id="keysSection">
-      <div class="key-field">
-        <label class="key-label">AI provider</label>
-        <select class="key-input key-select" id="providerSelect">
-          <option value="anthropic">Anthropic</option>
-          <option value="opencode-zen">OpenCode Zen</option>
-        </select>
+  <main class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <img class="brand-mark" src="../../assets/icon48.png" width="38" height="38" alt=""/>
+        <div class="brand-copy">
+          <span class="brand-name">InTruth</span>
+          <span class="brand-tagline">Live fact-checking</span>
+        </div>
       </div>
-      <div class="key-field">
-        <label class="key-label" id="apiKeyLabel">Anthropic API Key</label>
-        <input class="key-input" id="apiKey" type="password" placeholder="sk-ant-..." autocomplete="off"/>
+
+      <div class="status-pill" id="status">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="statusText">Ready</span>
       </div>
-      <div class="key-field" id="zenModelField" style="display:none">
-        <label class="key-label">OpenCode Zen model</label>
-        <input class="key-input" id="zenModel" type="text" list="zenModelOptions" placeholder="deepseek-v4-flash-free" autocomplete="off"/>
+    </header>
+
+    <section class="intro" aria-labelledby="popupTitle">
+      <span class="eyebrow">AI-assisted verification</span>
+      <h1 id="popupTitle">Check claims as they’re spoken.</h1>
+      <p>Choose your AI provider, open a supported video and start a live evidence check.</p>
+    </section>
+
+    <section class="control-card" id="keysSection" aria-label="Fact-check settings">
+      <div class="section-heading">
+        <div>
+          <span class="section-kicker">Configuration</span>
+          <h2>Session setup</h2>
+        </div>
+        <span class="section-step">01</span>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="providerSelect">AI provider</label>
+        <div class="input-shell select-shell">
+          <span class="input-leading provider-orb" aria-hidden="true"></span>
+          <select class="field-control" id="providerSelect">
+            <option value="anthropic">Anthropic</option>
+            <option value="opencode-zen">OpenCode Zen</option>
+          </select>
+          <svg class="select-chevron" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="m6 8 4 4 4-4"/>
+          </svg>
+        </div>
+        <p class="field-note" id="providerDescription">Claude Haiku + Sonnet evidence pipeline</p>
+      </div>
+
+      <div class="field">
+        <label class="field-label" id="apiKeyLabel" for="apiKey">Anthropic API key</label>
+        <div class="input-shell">
+          <svg class="input-leading" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 7a4 4 0 1 0-3.9 4.9L13 13.8V16h2v2h2v2h3v-3.2l-5.1-5.1A4 4 0 0 0 15 7Z"/>
+          </svg>
+          <input class="field-control" id="apiKey" type="password" placeholder="sk-ant-..." autocomplete="off" spellcheck="false"/>
+          <button class="icon-button input-action" id="keyVisibilityBtn" type="button" aria-label="Show API key" title="Show API key">
+            <svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/>
+              <circle cx="12" cy="12" r="2.5"/>
+            </svg>
+            <svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m4 4 16 16M10.6 6.2A10.4 10.4 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-2.1 2.8M6.3 7.3C3.9 9.1 2.5 12 2.5 12s3.5 6 9.5 6a9 9 0 0 0 3.2-.6M10 10a2.8 2.8 0 0 0 3.9 3.9"/>
+            </svg>
+          </button>
+        </div>
+        <p class="field-note key-hint" id="keyHint" aria-live="polite"></p>
+      </div>
+
+      <div class="field" id="zenModelField" hidden>
+        <label class="field-label" for="zenModel">Zen model</label>
+        <div class="input-shell select-shell">
+          <svg class="input-leading" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 3h8l1 4 4 1v8l-4 1-1 4H8l-1-4-4-1V8l4-1 1-4Z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+          <input class="field-control" id="zenModel" type="text" list="zenModelOptions" placeholder="deepseek-v4-flash-free" autocomplete="off" spellcheck="false"/>
+          <span class="free-chip" id="modelTierChip">FREE</span>
+        </div>
         <datalist id="zenModelOptions">
           <option value="deepseek-v4-flash-free"></option>
           <option value="nemotron-3-ultra-free"></option>
@@ -41,36 +96,89 @@
           <option value="gpt-5.6-luna"></option>
           <option value="gemini-3.6-flash"></option>
         </datalist>
+        <p class="field-note">Enter any current OpenCode Zen model ID.</p>
       </div>
-      <div class="key-field">
-        <label class="key-label">Language</label>
-        <div class="lang-row">
-          <span id="langFlag" class="lang-flag">🇺🇸</span>
-          <select class="key-input key-select" id="languageSelect">
-            <option value="en">en</option>
-            <option value="es">es</option>
-            <option value="fr">fr</option>
-            <option value="de">de</option>
-            <option value="it">it</option>
-            <option value="pt">pt</option>
-            <option value="nl">nl</option>
-            <option value="hi">hi</option>
-            <option value="ja">ja</option>
-            <option value="zh">zh</option>
-            <option value="ar">ar</option>
-            <option value="ko">ko</option>
-            <option value="ru">ru</option>
-            <option value="pl">pl</option>
-            <option value="sv">sv</option>
-            <option value="tr">tr</option>
-          </select>
+
+      <div class="field">
+        <label class="field-label" for="languageSelect">Transcript language</label>
+        <div class="language-control">
+          <span id="langFlag" class="language-flag" aria-hidden="true">🇺🇸</span>
+          <div class="input-shell select-shell language-select-shell">
+            <select class="field-control" id="languageSelect">
+              <option value="en">English</option>
+              <option value="es">Español</option>
+              <option value="fr">Français</option>
+              <option value="de">Deutsch</option>
+              <option value="it">Italiano</option>
+              <option value="pt">Português</option>
+              <option value="nl">Nederlands</option>
+              <option value="hi">हिन्दी</option>
+              <option value="ja">日本語</option>
+              <option value="zh">中文</option>
+              <option value="ar">العربية</option>
+              <option value="ko">한국어</option>
+              <option value="ru">Русский</option>
+              <option value="pl">Polski</option>
+              <option value="sv">Svenska</option>
+              <option value="tr">Türkçe</option>
+            </select>
+            <svg class="select-chevron" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="m6 8 4 4 4-4"/>
+            </svg>
+          </div>
         </div>
       </div>
-      <div class="key-hint" id="keyHint"></div>
-    </div>
 
-    <button class="toggle-btn" id="toggleBtn" disabled>Start Fact-Checking</button>
-  </div>
+      <div class="privacy-note">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="5" y="10" width="14" height="10" rx="3"/>
+          <path d="M8 10V8a4 4 0 0 1 8 0v2"/>
+        </svg>
+        <span>Your keys are stored locally and sent only to the selected provider.</span>
+      </div>
+    </section>
+
+    <section class="active-session" id="activeSession" hidden aria-live="polite">
+      <div class="live-visual" aria-hidden="true">
+        <span class="live-ring live-ring-one"></span>
+        <span class="live-ring live-ring-two"></span>
+        <span class="live-core">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/>
+            <path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3M9 22h6"/>
+          </svg>
+        </span>
+      </div>
+      <span class="live-label">Live session</span>
+      <h2>Listening to this tab</h2>
+      <p>Claims and evidence will appear in the floating panel over the video.</p>
+      <div class="session-meta">
+        <span id="activeProvider">Anthropic</span>
+        <span class="meta-divider"></span>
+        <span id="activeLanguage">English</span>
+      </div>
+    </section>
+
+    <button class="primary-action" id="toggleBtn" type="button" disabled>
+      <span class="action-icon" aria-hidden="true">
+        <svg class="play-icon" viewBox="0 0 24 24"><path d="m9 7 8 5-8 5V7Z"/></svg>
+        <svg class="stop-icon" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
+        <span class="button-spinner"></span>
+      </span>
+      <span class="action-copy">
+        <strong id="toggleLabel">Start live fact-check</strong>
+        <small id="toggleSubtext">Works on YouTube and Jubilee</small>
+      </span>
+      <svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+    </button>
+
+    <footer class="app-footer">
+      <span>InTruth 2.0</span>
+      <span class="footer-divider"></span>
+      <span>AI can make mistakes — verify sources</span>
+    </footer>
+  </main>
+
   <script src="popup.js"></script>
 </body>
 </html>

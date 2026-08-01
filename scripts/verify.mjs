@@ -15,6 +15,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const EXTENSION_ROOT = path.join(ROOT, 'realtime-factcheck');
 const SERVICE_WORKER = path.join(EXTENSION_ROOT, 'src/background/service-worker-ex.js');
+const POPUP_SCRIPT = path.join(EXTENSION_ROOT, 'src/popup/popup.js');
+const SESSION_EXPORT = path.join(EXTENSION_ROOT, 'src/content/session-export.js');
 
 const completed = [];
 
@@ -54,6 +56,103 @@ function verifyHtmlReferencesFrom(manifestRoot, relativeHtmlPath) {
 
 function verifyHtmlReferences(relativeHtmlPath) {
   verifyHtmlReferencesFrom(EXTENSION_ROOT, relativeHtmlPath);
+}
+
+function assertBalancedCss(css, name) {
+  const openings = (css.match(/{/g) || []).length;
+  const closings = (css.match(/}/g) || []).length;
+  assert.equal(openings, closings, `${name} has unbalanced CSS blocks`);
+}
+
+function createPopupHarness() {
+  const elementIds = [
+    'toggleBtn', 'toggleLabel', 'toggleSubtext', 'status', 'statusText',
+    'providerSelect', 'providerDescription', 'apiKey', 'apiKeyLabel',
+    'keyVisibilityBtn', 'zenModel', 'zenModelField', 'modelTierChip',
+    'keyHint', 'keysSection', 'activeSession', 'activeProvider',
+    'activeLanguage', 'languageSelect', 'langFlag',
+  ];
+
+  function createElement(id = '') {
+    const classes = new Set();
+    const listeners = new Map();
+    const element = {
+      id,
+      value: '',
+      type: id === 'apiKey' ? 'password' : '',
+      hidden: false,
+      disabled: false,
+      textContent: '',
+      className: '',
+      placeholder: '',
+      title: '',
+      dataset: {},
+      attributes: {},
+      focused: false,
+      classList: {
+        add(...names) { names.forEach(name => classes.add(name)); },
+        remove(...names) { names.forEach(name => classes.delete(name)); },
+        toggle(name, force) {
+          const enabled = force === undefined ? !classes.has(name) : Boolean(force);
+          if (enabled) classes.add(name); else classes.delete(name);
+          return enabled;
+        },
+        contains(name) { return classes.has(name); },
+      },
+      setAttribute(name, value) { this.attributes[name] = String(value); },
+      addEventListener(type, listener) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(listener);
+      },
+      dispatch(type) {
+        for (const listener of listeners.get(type) || []) listener({ currentTarget: this });
+      },
+      focus() { this.focused = true; },
+    };
+    return element;
+  }
+
+  const elements = Object.fromEntries(elementIds.map(id => [id, createElement(id)]));
+  const appShell = createElement('appShell');
+  elements.providerSelect.value = 'anthropic';
+  elements.languageSelect.value = 'en';
+
+  const storage = {
+    aiProvider: 'opencode-zen',
+    anthropicKey: 'anthropic-test-key',
+    openCodeZenKey: 'zen-test-key',
+    openCodeZenModel: 'deepseek-v4-flash-free',
+    transcriptLanguage: 'ru',
+  };
+
+  const chrome = {
+    storage: {
+      local: {
+        get(_keys, callback) { callback({ ...storage }); },
+        set(values, callback) {
+          Object.assign(storage, values);
+          if (callback) callback();
+        },
+      },
+    },
+    runtime: {
+      lastError: null,
+      sendMessage(message, callback) {
+        if (message.type === 'GET_STATUS' && callback) callback({ isCapturing: true });
+      },
+    },
+  };
+
+  const context = vm.createContext({
+    chrome,
+    document: {
+      getElementById(id) { return elements[id] || null; },
+      querySelector(selector) { return selector === '.app-shell' ? appShell : null; },
+    },
+  });
+
+  vm.runInContext(readFileSync(POPUP_SCRIPT, 'utf8'), context, { filename: POPUP_SCRIPT });
+  return { appShell, elements, storage };
 }
 
 function createServiceWorkerHarness() {
@@ -192,7 +291,7 @@ await check('синтаксис JavaScript', async () => {
 await check('Manifest V3 и ссылки на файлы', async () => {
   const manifest = JSON.parse(readFileSync(path.join(EXTENSION_ROOT, 'manifest.json'), 'utf8'));
   assert.equal(manifest.manifest_version, 3);
-  assert.equal(manifest.version, '1.4.0');
+  assert.equal(manifest.version, '2.0.0');
   assert.equal(manifest.background.service_worker, 'src/background/service-worker-ex.js');
   assert.ok(manifest.host_permissions.includes('https://opencode.ai/zen/*'));
 
@@ -265,6 +364,119 @@ await check('DOM-контракт popup', async () => {
   requiredIds.forEach(id => assert.ok(htmlIds.has(id), `popup.js expects missing #${id}`));
   assert.match(html, /value=["']opencode-zen["']/);
   assert.match(html, /deepseek-v4-flash-free/);
+});
+
+await check('дизайн-система и иконки InTruth 2.0', async () => {
+  const popupCss = readFileSync(path.join(EXTENSION_ROOT, 'src/popup/popup.css'), 'utf8');
+  const overlayCss = readFileSync(path.join(EXTENSION_ROOT, 'src/content/overlay.css'), 'utf8');
+  const overlayScript = readFileSync(path.join(EXTENSION_ROOT, 'src/content/overlay.js'), 'utf8');
+  const reportScript = readFileSync(SESSION_EXPORT, 'utf8');
+
+  assertBalancedCss(popupCss, 'popup.css');
+  assertBalancedCss(overlayCss, 'overlay.css');
+  assert.doesNotMatch(popupCss + overlayCss, /@import|url\(\s*["']?https?:/i);
+
+  for (const selector of ['.active-session', '.privacy-note', '.primary-action.loading']) {
+    assert.ok(popupCss.includes(selector), `popup.css misses ${selector}`);
+  }
+  for (const selector of ['.rtfc-session-overview', '.rtfc-verdict--pending', '.rtfc-panel-footer']) {
+    assert.ok(overlayCss.includes(selector), `overlay.css misses ${selector}`);
+  }
+  for (const id of ['rtfc-claim-count', 'rtfc-verdict-count', 'rtfc-settings-drawer']) {
+    assert.ok(overlayScript.includes(`id="${id}"`), `overlay markup misses #${id}`);
+  }
+  assert.match(reportScript, /Fact-check summary/);
+  assert.match(reportScript, /@media print/);
+
+  for (const size of [16, 48, 128]) {
+    const png = readFileSync(path.join(EXTENSION_ROOT, `assets/icon${size}.png`));
+    assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+    assert.equal(png.readUInt32BE(16), size);
+    assert.equal(png.readUInt32BE(20), size);
+  }
+  const iconSvg = readFileSync(path.join(EXTENSION_ROOT, 'assets/icon.svg'), 'utf8');
+  assert.match(iconSvg, /viewBox="0 0 128 128"/);
+  assert.match(iconSvg, /linearGradient/);
+  const readme = readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const readmeHero = readFileSync(path.join(EXTENSION_ROOT, 'assets/readme-hero.svg'), 'utf8');
+  assert.match(readme, /assets\/readme-hero\.svg/);
+  assert.match(readmeHero, /viewBox="0 0 1200 620"/);
+});
+
+await check('состояния popup и активная сессия', async () => {
+  const { appShell, elements } = createPopupHarness();
+
+  assert.equal(appShell.dataset.provider, 'opencode-zen');
+  assert.equal(elements.providerSelect.value, 'opencode-zen');
+  assert.equal(elements.apiKey.value, 'zen-test-key');
+  assert.equal(elements.zenModelField.hidden, false);
+  assert.equal(elements.modelTierChip.hidden, false);
+  assert.equal(elements.langFlag.textContent, '🇷🇺');
+  assert.equal(elements.activeLanguage.textContent, 'Русский');
+  assert.equal(elements.keysSection.hidden, true);
+  assert.equal(elements.activeSession.hidden, false);
+  assert.equal(elements.statusText.textContent, 'Live');
+  assert.equal(elements.toggleLabel.textContent, 'Stop fact-checking');
+  assert.equal(elements.toggleBtn.disabled, false, 'stop button must stay enabled');
+
+  elements.keyVisibilityBtn.dispatch('click');
+  assert.equal(elements.apiKey.type, 'text');
+  assert.equal(elements.keyVisibilityBtn.attributes['aria-label'], 'Hide API key');
+});
+
+await check('автономный и безопасный HTML-отчёт', async () => {
+  let exportedBlob = null;
+  let clicked = false;
+  const link = { href: '', download: '', click() { clicked = true; } };
+  const escapeHtml = value => String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+  const context = vm.createContext({
+    Blob,
+    console: { log() {}, warn() {}, error() {} },
+    document: {
+      title: '<Demo & Debate>',
+      createElement(tag) {
+        assert.equal(tag, 'a');
+        return link;
+      },
+    },
+    escapeHtml,
+    alert(message) { throw new Error(`Unexpected alert: ${message}`); },
+    URL: {
+      createObjectURL(blob) { exportedBlob = blob; return 'blob:report'; },
+      revokeObjectURL() {},
+    },
+    setTimeout(callback) { callback(); },
+  });
+
+  vm.runInContext(readFileSync(SESSION_EXPORT, 'utf8'), context, {
+    filename: SESSION_EXPORT,
+  });
+  vm.runInContext(`
+    startSession();
+    logVerdict({
+      claim: 'A claim <with context>', verdict: 'TRUE', confidence: 'HIGH',
+      explanation: 'Supported by evidence.', speaker_confidence: 'MEDIUM',
+      speaker_confidence_explanation: 'Measured language.', speaker: 'Alex',
+      sources: ['https://example.com/evidence?x=1&y=2', 'javascript:alert(1)']
+    });
+    exportPDF();
+  `, context);
+
+  assert.equal(clicked, true);
+  assert.ok(exportedBlob);
+  assert.match(link.download, /^intruth-report-\d{4}-\d{2}-\d{2}\.html$/);
+  const reportHtml = await exportedBlob.text();
+  assert.match(reportHtml, /Fact-check summary/);
+  assert.match(reportHtml, /&lt;Demo &amp; Debate&gt;/);
+  assert.match(reportHtml, /class="source-text">javascript:alert\(1\)<\/span>/);
+  assert.doesNotMatch(reportHtml, /href="javascript:/i);
+  assert.match(reportHtml, /@media print/);
 });
 
 const harness = createServiceWorkerHarness();
