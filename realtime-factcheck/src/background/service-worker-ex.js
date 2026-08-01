@@ -1,23 +1,67 @@
 // service-worker.js
 let ANTHROPIC_KEY = '';
+let OPENCODE_ZEN_KEY = '';
+let OPENCODE_ZEN_MODEL = 'deepseek-v4-flash-free';
+let AI_PROVIDER = 'anthropic';
 let TRANSCRIPT_LANGUAGE = 'en';
 const BACKEND_URL = 'https://intruth-backend.vercel.app';
+const OPENCODE_ZEN_BASE_URL = 'https://opencode.ai/zen/v1';
 
 
 async function loadKeys() {
   return new Promise(resolve => {
-    chrome.storage.local.get(['anthropicKey', 'transcriptLanguage'], (data) => {
+    chrome.storage.local.get([
+      'aiProvider',
+      'anthropicKey',
+      'openCodeZenKey',
+      'openCodeZenModel',
+      'transcriptLanguage',
+    ], (data) => {
+      AI_PROVIDER = data.aiProvider === 'opencode-zen' ? 'opencode-zen' : 'anthropic';
       ANTHROPIC_KEY = data.anthropicKey || '';
+      OPENCODE_ZEN_KEY = data.openCodeZenKey || '';
+      OPENCODE_ZEN_MODEL = String(data.openCodeZenModel || 'deepseek-v4-flash-free')
+        .trim()
+        .replace(/^opencode\//, '')
+        .replace(/^models\//, '');
       TRANSCRIPT_LANGUAGE = data.transcriptLanguage || 'en';
       resolve();
     });
   });
 }
 
-const EVALUATE_PROMPT = ``
+const EVALUATE_PROMPT = `You are the fast first-pass stage of a live fact-checking system.
+
+Identify up to 3 check-worthy factual claims in the transcript and return ONLY a valid JSON array. Do not wrap it in Markdown.
+
+A check-worthy claim is a concrete statement that can be verified using public evidence: a number, date, historical event, government action, scientific or medical statement, documented quotation, or public record. Ignore opinions, predictions, rhetorical questions, insults, and vague campaign language.
+
+For every claim return exactly these fields:
+- "claim": a concise standalone rendering of what was asserted, preserving the transcript language
+- "verdict": exactly one of "TRUE", "SUBSTANTIALLY TRUE", "FALSE", "MISLEADING", "UNVERIFIABLE"
+- "confidence": exactly one of "HIGH", "MEDIUM", "LOW"
+- "explanation": a brief preliminary explanation in the same language as the claim
+- "speaker": the speaker name when it can be determined, otherwise "Unknown"
+- "speaker_confidence": exactly one of "HIGH", "MEDIUM", "LOW", describing how strongly the speaker stated the claim
+- "speaker_confidence_explanation": one short explanation based on the wording and supplied lexical analysis
+
+This is only a preliminary pass. Never invent evidence, quotations, dates, or sources. When reliable knowledge is insufficient, use "UNVERIFIABLE" and LOW confidence. If there are no check-worthy claims, return [].`;
 
 
-const GROUNDED_PROMPT = ``
+const GROUNDED_PROMPT = `You are the evidence-grounded stage of a live fact-checking system.
+
+Re-evaluate the supplied claim using ONLY the provided web-search evidence. The transcript is context, not evidence. Return ONLY a valid JSON array containing exactly one object, without Markdown.
+
+Return exactly these fields:
+- "claim": the checked claim, preserving its language
+- "verdict": exactly one of "TRUE", "SUBSTANTIALLY TRUE", "FALSE", "MISLEADING", "UNVERIFIABLE"
+- "confidence": exactly one of "HIGH", "MEDIUM", "LOW"
+- "explanation": a concise evidence-based explanation in the same language as the claim
+- "speaker": the supplied speaker name when available, otherwise "Unknown"
+- "speaker_confidence": exactly one of "HIGH", "MEDIUM", "LOW"
+- "speaker_confidence_explanation": one short explanation based on the speaker's wording and lexical analysis
+
+Use "UNVERIFIABLE" whenever the snippets are insufficient, ambiguous, contradictory, unrelated, or do not establish the claim at the relevant date. Do not infer facts from a headline alone, do not fabricate details, and do not treat the fast verdict as authoritative.`;
 
 const SPEAKER_PARSE_NOISE = new Set(['debate','presidential','vp','vice','2024','2023','2022','2021','2020','2019','2016','surrounded','tonight','live','full','official']);
 
@@ -204,16 +248,33 @@ function releaseGrounded() {
   else groundedActive--;     // no waiter — free the slot
 }
 
-// opts: { model, maxTokens, temperature }. Defaults reproduce the fast pass
-// (Haiku, 1024 tokens, temperature 0). The grounded pass overrides these to run
-// on Sonnet — which needs a larger token budget (thinking eats into it) and
-// requires temperature to be OMITTED (newer models reject the parameter). Pass
-// temperature: null to omit it.
-async function callClaude(userMessage, systemPrompt, opts = {}) {
-  const model       = opts.model     || MODEL_HAIKU;
-  const maxTokens   = opts.maxTokens || 1024;
-  const temperature = ('temperature' in opts) ? opts.temperature : 0;
+// opts: { model, maxTokens, temperature }. Anthropic keeps its existing
+// Haiku/Sonnet split. OpenCode Zen uses the model selected in the popup for
+// both passes, with a larger token budget for the grounded pass.
+function cleanAIText(raw) {
+  return String(raw || '').trim().replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
+}
 
+function reportAIError(provider, data, status) {
+  const detail = data?.error?.message || data?.error?.error?.message || data?.message;
+  const message = detail || `${provider} API error${status ? ` (${status})` : ''}`;
+  console.error(`[${provider}] API error:`, message);
+  if (activeTabId) {
+    chrome.tabs.sendMessage(activeTabId, { type: 'PIPELINE_ERROR', message }).catch(() => {});
+  }
+  return '';
+}
+
+function textFromContent(content) {
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  return content
+    .map(block => block?.text || block?.output_text || block?.content || '')
+    .filter(Boolean)
+    .join('\n');
+}
+
+async function callAnthropic(userMessage, systemPrompt, model, maxTokens, temperature) {
   const body = {
     model,
     max_tokens: maxTokens,
@@ -225,25 +286,117 @@ async function callClaude(userMessage, systemPrompt, opts = {}) {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
-      'Content-Type':            'application/json',
-      'x-api-key':               ANTHROPIC_KEY,
-      'anthropic-version':       '2023-06-01',
+      'Content-Type': 'application/json',
+      'x-api-key': ANTHROPIC_KEY,
+      'anthropic-version': '2023-06-01',
       'anthropic-dangerous-direct-browser-access': 'true',
     },
     body: JSON.stringify(body),
   });
   const data = await res.json();
-  if (data.error) {
-    const msg = data.error.message || 'Unknown API error';
-    console.error('[claude] API error:', msg);
-    if (activeTabId) chrome.tabs.sendMessage(activeTabId, { type: 'PIPELINE_ERROR', message: msg }).catch(() => {});
-    return '';
+  if (!res.ok || data.error) return reportAIError('anthropic', data, res.status);
+
+  // Newer Claude models can emit a leading thinking block, so join text blocks.
+  return cleanAIText(textFromContent(data.content));
+}
+
+function getZenApiFormat(model) {
+  if (/^gemini-/i.test(model)) return 'google';
+  if (/^(claude-|qwen)/i.test(model)) return 'anthropic';
+  if (/^(gpt-|grok-)/i.test(model)) return 'responses';
+  return 'chat-completions';
+}
+
+async function callOpenCodeZen(userMessage, systemPrompt, model, maxTokens, temperature) {
+  const format = getZenApiFormat(model);
+  let url;
+  let headers = {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${OPENCODE_ZEN_KEY}`,
+  };
+  let body;
+
+  if (format === 'anthropic') {
+    url = `${OPENCODE_ZEN_BASE_URL}/messages`;
+    headers = {
+      ...headers,
+      'x-api-key': OPENCODE_ZEN_KEY,
+      'anthropic-version': '2023-06-01',
+    };
+    body = {
+      model,
+      max_tokens: maxTokens,
+      system: systemPrompt,
+      messages: [{ role: 'user', content: userMessage }],
+    };
+    if (temperature !== null && temperature !== undefined) body.temperature = temperature;
+  } else if (format === 'responses') {
+    url = `${OPENCODE_ZEN_BASE_URL}/responses`;
+    body = {
+      model,
+      input: userMessage,
+      max_output_tokens: maxTokens,
+    };
+    if (systemPrompt) body.instructions = systemPrompt;
+    // Current GPT/Grok reasoning models can reject temperature, so omit it.
+  } else if (format === 'google') {
+    url = `${OPENCODE_ZEN_BASE_URL}/models/${encodeURIComponent(model)}:generateContent`;
+    headers = {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': OPENCODE_ZEN_KEY,
+    };
+    body = {
+      contents: [{ role: 'user', parts: [{ text: userMessage }] }],
+      generationConfig: { maxOutputTokens: maxTokens },
+    };
+    if (systemPrompt) body.systemInstruction = { parts: [{ text: systemPrompt }] };
+    if (temperature !== null && temperature !== undefined) {
+      body.generationConfig.temperature = temperature;
+    }
+  } else {
+    url = `${OPENCODE_ZEN_BASE_URL}/chat/completions`;
+    const messages = [];
+    if (systemPrompt) messages.push({ role: 'system', content: systemPrompt });
+    messages.push({ role: 'user', content: userMessage });
+    body = { model, messages, max_tokens: maxTokens };
+    if (temperature !== null && temperature !== undefined) body.temperature = temperature;
   }
-  // Use the first TEXT block — newer models (sonnet-5) emit a leading `thinking`
-  // block, so content[0] is not necessarily the answer.
-  const textBlock = (data.content || []).find(b => b && b.type === 'text' && b.text);
-  const raw = (textBlock?.text || '').trim();
-  return raw.replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) return reportAIError('opencode-zen', data, res.status);
+
+  if (format === 'anthropic') return cleanAIText(textFromContent(data.content));
+  if (format === 'chat-completions') {
+    return cleanAIText(textFromContent(data.choices?.[0]?.message?.content));
+  }
+  if (format === 'google') {
+    return cleanAIText(textFromContent(data.candidates?.[0]?.content?.parts));
+  }
+
+  const responseText = data.output_text || (data.output || [])
+    .flatMap(item => item?.content || [])
+    .map(block => block?.text || block?.output_text || '')
+    .filter(Boolean)
+    .join('\n');
+  return cleanAIText(responseText);
+}
+
+async function callAI(userMessage, systemPrompt, opts = {}) {
+  const maxTokens = opts.maxTokens || 1024;
+  const temperature = ('temperature' in opts) ? opts.temperature : 0;
+
+  if (AI_PROVIDER === 'opencode-zen') {
+    const model = OPENCODE_ZEN_MODEL || 'deepseek-v4-flash-free';
+    return callOpenCodeZen(userMessage, systemPrompt, model, maxTokens, temperature);
+  }
+
+  const model = opts.model || MODEL_HAIKU;
+  return callAnthropic(userMessage, systemPrompt, model, maxTokens, temperature);
 }
 
 function parseArray(str) {
@@ -303,10 +456,10 @@ const recentClaims   = new Map(); // key → [timestamp, originalClaim]
 const CLAIM_DEDUP_MS = 200000;
 
 function normalizeClaimKey(claim) {
-  return claim.toLowerCase()
-    .replace(/[^a-z0-9\s]/g, '')
+  return claim.toLocaleLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, '')
     .split(/\s+/)
-    .filter(w => w.length >= 4)
+    .filter(w => w.length >= 2)
     .sort()
     .join(' ');
 }
@@ -363,6 +516,7 @@ let fastPassInFlight = false;  // single-flight guard: never run two fast passes
 let pageTitle       = '';
 let pageDate        = '';
 let currentSpeakerId  = null;
+let lastSpeakerId     = null;
 let speakerIdToName   = {};  // confirmed: { 0: 'Harris', 1: 'Trump' }
 let confirmedSpeakers = new Set(); // IDs that have been confirmed by user
 
@@ -591,15 +745,18 @@ async function evaluateClaims(contextText, title, lexicalSummary, lexicalSnapsho
       ? `\n\nClaims already fact-checked this session — do NOT re-evaluate these or close variants:\n- ${checkedList}\n`
       : '';
 
-    // fast Claude call — Serper searches fire immediately after on the returned claims
+    // fast AI call — Serper searches fire immediately after on the returned claims
     const _tFast = Date.now();  // [TIMING]
-    const raw     = await callClaude(
+    const raw     = await callAI(
       `${titleContext}Transcript: "${resolvedText}"${alreadyChecked}${lexicalContext}`,
       EVALUATE_PROMPT
     );
-    console.log('[timing] fast Claude call:', Date.now() - _tFast, 'ms');  // [TIMING]
+    console.log('[timing] fast AI call:', Date.now() - _tFast, 'ms');  // [TIMING]
     const results = parseArray(raw);
-    const valid   = results.filter(r => r.claim && r.verdict && r.verdict !== 'UNVERIFIABLE' && !isDuplicate(r.claim));
+    const allowedVerdicts = new Set(['TRUE', 'SUBSTANTIALLY TRUE', 'FALSE', 'MISLEADING', 'UNVERIFIABLE']);
+    const valid = results.filter(r =>
+      r.claim && allowedVerdicts.has(r.verdict) && !isDuplicate(r.claim)
+    );
 
     if (!valid.length) return;
 
@@ -652,9 +809,21 @@ async function groundAndUpdate(contextText, fastResults, title, lexicalSummary, 
           ? await claimSearchPromises[i]
           : await searchWeb(fastResult.claim);
         if (!searchData.organic?.length && !searchData.answerBox && !searchData.knowledgeGraph) {
-          // no search results — finalize with fast verdict so card doesn't hang as pending
+          // No web evidence means the preliminary model verdict must not be
+          // presented as established fact.
           const resolvedSpeaker = dominantSpeaker || (fastResult.speaker && !fastResult.speaker.match(/^Speaker\s*\d+$/i) ? fastResult.speaker : null);
-          return { ...fastResult, sources: [], pending: false, lexical: lexicalSnapshot, speaker: resolvedSpeaker, dominantSpeakerId, _fastClaim: fastResult.claim };
+          return {
+            ...fastResult,
+            verdict: 'UNVERIFIABLE',
+            confidence: 'LOW',
+            explanation: 'No sufficiently reliable web evidence was found for this claim.',
+            sources: [],
+            pending: false,
+            lexical: lexicalSnapshot,
+            speaker: resolvedSpeaker,
+            dominantSpeakerId,
+            _fastClaim: fastResult.claim,
+          };
         }
 
         const urls = searchData.organic.map(r => r.url);
@@ -677,14 +846,12 @@ async function groundAndUpdate(contextText, fastResults, title, lexicalSummary, 
         await acquireGrounded();
         let raw;
         try {
-          raw = await callClaude(
+          raw = await callAI(
             `${titleContext}Transcript: "${resolveDismissivePronouns(contextText, dominantSpeaker, opponentName)}"\n\nClaim: "${fastResult.claim}"\nFast verdict: ${fastResult.verdict}\n\nWeb search evidence:\n${evidenceBlock}${lexicalContext}`,
             GROUNDED_PROMPT,
-            // Grounded pass runs on Sonnet with the re-judge prompt: independently
-            // re-evaluates instead of deferring to the fast verdict. Benchmarking
-            // showed this captures ~80% of a full-Sonnet accuracy gain while the
-            // fast pass stays on Haiku (low live latency). Sonnet needs the larger
-            // token budget and temperature omitted.
+            // Anthropic uses Sonnet for this grounded re-judge pass. OpenCode Zen
+            // uses the model selected in the popup. Both receive the larger token
+            // budget and omit temperature for broader reasoning-model support.
             { model: MODEL_SONNET, maxTokens: 4096, temperature: null }
           );
         } finally {
@@ -692,9 +859,8 @@ async function groundAndUpdate(contextText, fastResults, title, lexicalSummary, 
         }
         const parsed = parseArray(raw);
         const match  = parsed.find(r => r.claim && r.verdict);
-        // drop UNVERIFIABLE from grounded pass — either it's checkable or it isn't shown
         if (!match) return null;
-        if (match.verdict === 'UNVERIFIABLE') return null;
+        if (!['TRUE', 'SUBSTANTIALLY TRUE', 'FALSE', 'MISLEADING', 'UNVERIFIABLE'].includes(match.verdict)) return null;
 
         // if grounded pass detected an inversion, drop the card entirely
         const explanationLower = (match.explanation || '').toLowerCase();
@@ -832,7 +998,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         chrome.tabs.sendMessage(activeTabId, { type: 'PIPELINE_ERROR', message: msg.message }).catch(() => {});
       }
       // notify phone if it's a Deepgram failure
-      if (msg.message && (msg.message.includes('disconnected') || msg.message.includes('failed') || msg.message.includes('code'))) {
+      if (typeof sendAlert === 'function' && msg.message && (msg.message.includes('disconnected') || msg.message.includes('failed') || msg.message.includes('code'))) {
         sendAlert('Deepgram error: ' + msg.message);
       }
       break;
@@ -872,54 +1038,85 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 // ── Start / stop ──────────────────────────────────────────────────────────────
 
+function isSupportedTabUrl(rawUrl) {
+  try {
+    const { hostname } = new URL(rawUrl || '');
+    return hostname === 'www.youtube.com'
+      || hostname === 'www.jubileemedia.com'
+      || hostname === 'jubilee.com'
+      || hostname.endsWith('.jubilee.com');
+  } catch {
+    return false;
+  }
+}
+
 async function startFactCheck() {
   if (isCapturing) return;
 
   await loadKeys();
-  if (!ANTHROPIC_KEY) {
-    throw new Error('Anthropic API key not set. Please enter it in the extension popup.');
+  const selectedProviderName = AI_PROVIDER === 'opencode-zen' ? 'OpenCode Zen' : 'Anthropic';
+  const selectedApiKey = AI_PROVIDER === 'opencode-zen' ? OPENCODE_ZEN_KEY : ANTHROPIC_KEY;
+  if (!selectedApiKey) {
+    throw new Error(`${selectedProviderName} API key not set. Please enter it in the extension popup.`);
   }
-  // warm up Vercel serverless functions — prevents cold start on first transcript window
-  fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-api-key': ANTHROPIC_KEY, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-    body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 1, messages: [{ role: 'user', content: 'hi' }] }),
-  }).catch(() => {}); // fire and forget — don't wait, don't care about response
+  if (AI_PROVIDER === 'opencode-zen' && !OPENCODE_ZEN_MODEL) {
+    throw new Error('OpenCode Zen model not set. Please enter a model ID in the extension popup.');
+  }
+
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab) throw new Error('No active tab found.');
+  if (!isSupportedTabUrl(tab.url)) {
+    throw new Error('Open a supported YouTube or Jubilee page before starting fact-checking.');
+  }
+  activeTabId = tab.id;
+
+  // Warm up the selected AI provider and Vercel search function so the first
+  // transcript window does not pay a cold-start penalty.
+  callAI('Reply with OK.', '', { model: MODEL_HAIKU, maxTokens: 8, temperature: null }).catch(() => {});
   fetch(`${BACKEND_URL}/api/serper`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ q: 'warmup', num: 1 }),
   }).catch(() => {});
 
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab) throw new Error('No active tab found.');
-  activeTabId = tab.id;
-
   try {
     await ensureOffscreenDocument();
     console.log('[service-worker] offscreen document created');
-  } catch (err) {
-    console.error('[service-worker] offscreen creation failed:', err);
-  }
 
-  const streamId = await new Promise((resolve, reject) => {
-    chrome.tabCapture.getMediaStreamId({ targetTabId: activeTabId }, id => {
-      if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
-      else resolve(id);
+    const streamId = await new Promise((resolve, reject) => {
+      chrome.tabCapture.getMediaStreamId({ targetTabId: activeTabId }, id => {
+        if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+        else resolve(id);
+      });
     });
-  });
 
-  const response = await chrome.runtime.sendMessage({ type: 'START_CAPTURE', streamId, language: TRANSCRIPT_LANGUAGE });
-  if (!response?.ok) throw new Error('Failed to start capture: ' + response?.error);
+    const response = await chrome.runtime.sendMessage({
+      type: 'START_CAPTURE',
+      streamId,
+      language: TRANSCRIPT_LANGUAGE,
+    });
+    if (!response?.ok) {
+      throw new Error('Failed to start capture: ' + (response?.error || 'unknown error'));
+    }
 
-  // reset BEFORE sending START_FACTCHECK — transcripts arrive immediately after
-  isCapturing = true;
-  resetWindow();
-  recentClaims.clear();
-  startKeepAlive();
+    // Reset before START_FACTCHECK: transcripts can arrive immediately.
+    isCapturing = true;
+    resetWindow();
+    recentClaims.clear();
+    startKeepAlive();
 
-  await chrome.tabs.sendMessage(activeTabId, { type: 'START_FACTCHECK' });
-  console.log('[service-worker] started on tab', activeTabId);
+    await chrome.tabs.sendMessage(activeTabId, { type: 'START_FACTCHECK' });
+    console.log('[service-worker] started on tab', activeTabId);
+  } catch (err) {
+    chrome.runtime.sendMessage({ type: 'STOP_CAPTURE' }).catch(() => {});
+    chrome.offscreen.closeDocument().catch(() => {});
+    activeTabId = null;
+    isCapturing = false;
+    stopKeepAlive();
+    resetWindow();
+    recentClaims.clear();
+    throw err;
+  }
 }
 
 function stopFactCheck() {
