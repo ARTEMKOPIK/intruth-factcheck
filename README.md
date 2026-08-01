@@ -97,7 +97,9 @@ cd intruth-factcheck
 1. Откройте `chrome://extensions` в Chrome или другом Chromium-браузере.
 2. Включите **Режим разработчика**.
 3. Нажмите **Загрузить распакованное расширение**.
-4. Выберите каталог `realtime-factcheck` внутри репозитория.
+4. Выберите корневую папку репозитория — например, `intruth-factcheck-master` после распаковки ZIP. В ней должен находиться верхнеуровневый файл `manifest.json`.
+
+Старый способ тоже поддерживается: можно выбрать вложенный каталог `realtime-factcheck`, в котором находится второй совместимый манифест.
 
 ### 2. Настройте провайдера
 
@@ -177,7 +179,8 @@ cd intruth-factcheck
 
 ## Структура проекта
 
-- `realtime-factcheck/manifest.json` — Manifest V3 и разрешения.
+- `manifest.json` — основной Manifest V3 для загрузки расширения прямо из корня репозитория.
+- `realtime-factcheck/manifest.json` — совместимый манифест для загрузки из вложенного каталога.
 - `realtime-factcheck/src/popup/` — выбор провайдера, модели, ключа и языка.
 - `realtime-factcheck/src/background/service-worker-ex.js` — оркестрация, поиск и адаптеры AI API.
 - `realtime-factcheck/src/offscreen/` — захват аудио и WebSocket Deepgram.
