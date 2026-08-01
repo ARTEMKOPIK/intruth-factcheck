@@ -765,8 +765,8 @@ function sortVerdictCards() {
   const cards = Array.from(verdictListEl.querySelectorAll('.rtfc-verdict'));
   if (cards.length < 2) return;
   cards.sort((a, b) => {
-    const ta = a._resultData?._timestamp ?? 0;
-    const tb = b._resultData?._timestamp ?? 0;
+    const ta = timestampToSeconds(a._resultData?._timestamp) ?? 0;
+    const tb = timestampToSeconds(b._resultData?._timestamp) ?? 0;
     return tb - ta; // newest first (prepend order)
   });
   cards.forEach(card => verdictListEl.appendChild(card));
@@ -800,6 +800,20 @@ function updateVerdict(result) {
   // annotate sources with bias ratings
   if (newCard) annotateBias(newCard);
   sortVerdictCards();
+}
+
+function dropVerdict(claim, fastClaim) {
+  const existing = findPendingCard(claim || '', fastClaim || '');
+  if (!existing) return;
+
+  existing.remove();
+  for (const [key, card] of pendingCards) {
+    if (card === existing) {
+      pendingCards.delete(key);
+      pendingCardTimes.delete(key);
+      break;
+    }
+  }
 }
 
 function makeDraggable(panel) {
@@ -904,6 +918,10 @@ chrome.runtime.onMessage.addListener((msg) => {
           updateVerdict(result);
         }
       }
+      break;
+
+    case 'DROP_VERDICT':
+      dropVerdict(msg.claim, msg.fastClaim);
       break;
   }
 });

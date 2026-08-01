@@ -38,6 +38,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 });
 
 let utteranceBuffer = '';
+let utteranceSpeaker = null;
 
 async function startCapture(streamId, language = 'en-US') {
   if (active) stopCapture();
@@ -86,7 +87,17 @@ async function startCapture(streamId, language = 'en-US') {
 
       // handle utterance end event
       if (data.type === 'UtteranceEnd') {
-        chrome.runtime.sendMessage({ type: 'UTTERANCE_END' });
+        if (utteranceBuffer.trim()) {
+          chrome.runtime.sendMessage({
+            type: 'TRANSCRIPT_RESULT',
+            text: utteranceBuffer.trim(),
+            isFinal: true,
+            interim: false,
+            speaker: utteranceSpeaker,
+          });
+          utteranceBuffer = '';
+          utteranceSpeaker = null;
+        }
         return;
       }
 
@@ -97,6 +108,7 @@ async function startCapture(streamId, language = 'en-US') {
       const isFinal = data.is_final;
       const speech  = data.speech_final;
       const speaker = result.words?.[0]?.speaker ?? null;
+      if (speaker !== null) utteranceSpeaker = speaker;
 
       if (!text) return;
 
@@ -109,8 +121,9 @@ async function startCapture(streamId, language = 'en-US') {
           text:    fullText.trim(),
           isFinal: true,
           interim: false,
-          speaker,
+          speaker: speaker ?? utteranceSpeaker,
         });
+        utteranceSpeaker = null;
       } else if (isFinal && !speech) {
         // is_final but not speech_final — accumulate and show as interim
         utteranceBuffer += (utteranceBuffer ? ' ' : '') + text;
@@ -188,6 +201,7 @@ function startAudioPipeline() {
 function stopCapture() {
   active = false;
   utteranceBuffer = '';
+  utteranceSpeaker = null;
 
   if (socket) {
     socket.close();

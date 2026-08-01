@@ -1,111 +1,226 @@
-beta out @ https://intruth-beta.vercel.app/
+<div align="center">
+  <img src="./realtime-factcheck/assets/icon128.png" width="96" height="96" alt="Логотип InTruth" />
+  <h1>InTruth</h1>
+  <p><strong>Фактчекинг речи в реальном времени — прямо поверх видео.</strong></p>
+  <p>
+    InTruth слышит утверждения в дебатах, интервью и трансляциях,<br />
+    находит проверяемые факты и сопоставляет их с веб-источниками.
+  </p>
 
-source bias tags from MBFC dataset @ https://raw.githubusercontent.com/idiap/Factual-Reporting-and-Political-Bias-Web-Interactions/main/data/mbfc.csv
+  <p>
+    <img alt="Chrome Manifest V3" src="https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white" />
+    <img alt="JavaScript" src="https://img.shields.io/badge/JavaScript-vanilla-F7DF1E?logo=javascript&logoColor=111" />
+    <img alt="Anthropic" src="https://img.shields.io/badge/AI-Anthropic-D97757" />
+    <img alt="OpenCode Zen" src="https://img.shields.io/badge/AI-OpenCode%20Zen-7C3AED" />
+    <img alt="Версия 1.4.0" src="https://img.shields.io/badge/version-1.4.0-16A34A" />
+    <img alt="Лицензия — некоммерческая" src="https://img.shields.io/badge/license-non--commercial-E11D48" />
+  </p>
+</div>
 
-hi everyone!
+> [!IMPORTANT]
+> Этот репозиторий развивает оригинальный проект **InTruth**, созданный [Ришей Паниграхи (Risha Panigrahi)](https://github.com/rpanigrahi222). Исходный репозиторий: [rpanigrahi222/intruth-factcheck](https://github.com/rpanigrahi222/intruth-factcheck). В этой версии добавлена поддержка **OpenCode Zen**, восстановлена загружаемая публичная сборка расширения и подготовлена русская документация. Авторство оригинального проекта сохраняется за Ришей Паниграхи.
 
-https://chromewebstore.google.com/detail/InTruth/ikmpglbpcdoapfelcbfpoaddmhmaaocg?hl=en&authuser=0
+![Интерфейс InTruth поверх видео](https://github.com/user-attachments/assets/a0a8fba9-c28f-473c-866d-84951a9b548e)
 
-built a real-time factchecker called intruth for live debates, speeches, interviews, press conferences, and political events!
+## Зачем нужен InTruth
 
+Большинство подробных фактчеков выходит уже после дебатов или выступления. InTruth сокращает эту задержку: расширение анализирует речь активной вкладки и показывает предварительный, а затем подтверждённый источниками вердикт ещё во время просмотра.
 
-<img width="400" height="225" alt="image" src="https://github.com/user-attachments/assets/a0a8fba9-c28f-473c-866d-84951a9b548e" />
+Это не «детектор истины». InTruth — исследовательский и информационный инструмент, который помогает быстрее заметить проверяемое утверждение, открыть источники и самостоятельно оценить контекст.
 
-it listens to audio from the active browser tab, identifies factual claims as they are made, and provides instant evidence-based verdicts using AI analysis and web research; most fact-checking docs come out days after debates, but now users can evaluate claims as they're made.
+## Возможности
 
-this is part of a bigger research project @ my university so more to come!
+| | Что умеет InTruth |
+|---|---|
+| ⚡ | Находит до трёх проверяемых утверждений в каждом окне живой расшифровки |
+| 🔎 | Выполняет второй проход по результатам веб-поиска и не выдаёт догадку за доказанный факт |
+| 🧠 | Работает с **Anthropic** и **OpenCode Zen**; ключи и настройки провайдеров разделены |
+| 🎙️ | Распознаёт речь через Deepgram, поддерживает диаризацию и ручное подтверждение спикеров |
+| 🧾 | Показывает объяснение, уверенность, источники и маркировку медиасмещённости источников |
+| 🌍 | Поддерживает 16 языков расшифровки, включая русский |
+| ⏱️ | Привязывает карточки к таймкоду; клик по карточке возвращает к моменту заявления |
+| 🎛️ | Позволяет менять размер панели и шрифта, фильтровать вердикты и сворачивать транскрипт |
+| 📤 | Экспортирует результаты сессии в автономный HTML-отчёт, пригодный для печати в PDF |
 
-- live claim detection: continuously monitors speech from the active tab and identifies check-worthy factual claims in real time
+## Как это работает
 
-- live claim evaluation: analyzes claim veracity using large language models and external sources to determine whether a statement is:
+```mermaid
+flowchart TD
+    A["Звук активной вкладки"] --> B["Offscreen-захват"]
+    B --> C["Deepgram: речь → текст"]
+    C --> D["Service Worker"]
+    D --> E["Anthropic или OpenCode Zen"]
+    D --> F["Веб-поиск через backend / Serper"]
+    E --> G["Предварительный вердикт"]
+    F --> H["Подбор источников"]
+    G --> I["Проверка по доказательствам"]
+    H --> I
+    I --> J["Панель InTruth поверх видео"]
+```
 
-* TRUE
-* SUBSTANTIALLY TRUE
-* FALSE
-* MISLEADING
-* UNVERIFIABLE
+1. Пользователь вручную запускает сессию на поддерживаемой странице.
+2. `tabCapture` передаёт звук в offscreen-документ; Deepgram возвращает промежуточную и финальную расшифровку.
+3. Service Worker собирает реплики в небольшие окна, удаляет дубли и выделяет проверяемые утверждения.
+4. Выбранная модель делает быстрый первый проход.
+5. Для каждого утверждения выполняется веб-поиск, после чего модель повторно оценивает его, используя только найденные материалы.
+6. Панель обновляет карточку: показывает итоговый вердикт, объяснение, уровень уверенности, спикера и ссылки.
 
-- speaker attribution: tracks speakers throughout a discussion and attributes claims to the correct participant whenever possible
+Если надёжных поисковых материалов нет, итоговый результат становится `UNVERIFIABLE`, а не наследует неподтверждённую догадку первого прохода.
 
-- context analysis: uses surrounding conversation and event context to improve claim identification and reduce false positives
+## AI-провайдеры
 
-- real-time verdicts: veracity checks and sources appear while the debate or interview is still in progress
+| Провайдер | Режим | Модели | Где получить ключ |
+|---|---|---|---|
+| **Anthropic** | Оригинальный двухэтапный пайплайн Messages API | Claude Haiku для быстрого прохода, Claude Sonnet для проверки по источникам | [Anthropic Console](https://console.anthropic.com/settings/keys) |
+| **OpenCode Zen** | Одна выбранная пользователем модель для обоих проходов | Любой актуальный ID модели Zen; по умолчанию `deepseek-v4-flash-free` | [OpenCode Zen](https://opencode.ai/zen) |
 
-- bring-your-own-key: users provide their own anthropic API key
+OpenCode Zen поддерживает несколько совместимых API-форматов, поэтому расширение автоматически выбирает маршрут по ID модели:
 
-## how to use intruth:
+- `gemini-*` → Google `generateContent`;
+- `claude-*` и `qwen*` → Anthropic Messages;
+- `gpt-*` и `grok-*` → OpenAI Responses;
+- остальные модели, включая бесплатные, → OpenAI Chat Completions.
 
-1. open a video, livestream, debate, interview, or speech.
-2. start the extension, and assign speakers w/ the press of a button
-3. audio from the active tab is captured
-4. speech transcribed 
-5. check-worthy, factual claims are extracted
-6. claims evaluated against authoritative sources
-7. verdicts, explanations are displayed to the user!!!
+ID можно вставлять как `deepseek-v4-flash-free`, `opencode/deepseek-v4-flash-free` или `models/deepseek-v4-flash-free` — префикс будет удалён автоматически. Актуальные модели и тарифы проверяйте в [официальной документации Zen](https://opencode.ai/docs/zen/).
 
-## what's check-worthy?? 
+## Быстрый старт
 
-check-worthy claims in this context are:
+### 1. Установите расширение из исходников
 
-* specific factual statements
-* statistics and numerical claims
-* historical events
-* government actions and policies
-* scientific and medical claims
-* public records and documented events
+```bash
+git clone https://github.com/ARTEMKOPIK/intruth-factcheck.git
+cd intruth-factcheck
+```
 
-i.e. 
-* "inflation peaked at 9.1% in 2022."
-* "the bill passed the Senate in 2021."
-* "the unemployment rate is currently below 5%."
+Затем:
 
-NOT:
-* opinions
-* predictions / future promises
-* rhetorical questions
-* value judgments
-* subjective descriptions
+1. Откройте `chrome://extensions` в Chrome или другом Chromium-браузере.
+2. Включите **Режим разработчика**.
+3. Нажмите **Загрузить распакованное расширение**.
+4. Выберите каталог `realtime-factcheck` внутри репозитория.
 
-i.e.
-* "This policy will destroy the economy."
-* "I have the best plan."
-* "If my opponent wins, disaster will follow."
+### 2. Настройте провайдера
 
-## privacy details
+1. Нажмите значок InTruth на панели браузера.
+2. Выберите **Anthropic** или **OpenCode Zen**.
+3. Вставьте API-ключ выбранного провайдера.
+4. Для Zen укажите ID модели или оставьте бесплатную модель по умолчанию.
+5. Выберите язык видео.
 
-users provide their own API credentials, i have no access to that
+Ключи Anthropic и Zen хранятся раздельно, поэтому переключение провайдера не перезаписывает второй ключ.
 
-transcript data may be sent directly to the AI service configured by the user in order to generate fact-check results
+### 3. Запустите проверку
 
-see privacy policy on web store for complete details!
+1. Откройте ролик, прямой эфир, дебаты или интервью на YouTube либо Jubilee.
+2. Нажмите **Start Fact-Checking**.
+3. При появлении нового голоса подтвердите имя спикера в панели.
+4. Открывайте источники из карточек и кликайте по карточке, чтобы перейти к нужному таймкоду.
 
-## permissions
+## Поддерживаемые сайты
 
-tabcapture: extracts audio from the active browser tab after the user explicitly starts a fact-checking session.
+- `youtube.com`
+- `jubileemedia.com`
+- `jubilee.com` и его поддомены
 
-activetab: allows the extension to interact with the currently selected tab
+Расширение намеренно отклоняет запуск на других страницах: это предотвращает случайный захват звука неподдерживаемой вкладки.
 
-scripting: injects the fact-checking interface into supported pages.
+## Что считается проверяемым утверждением
 
-storage: stores user preferences and API configuration LOCALLY
+| Проверяется | Не проверяется |
+|---|---|
+| Конкретная статистика или число | Мнение или ценностное суждение |
+| Дата и историческое событие | Предсказание или обещание о будущем |
+| Решение правительства или содержание закона | Риторический вопрос |
+| Научное или медицинское утверждение | Оскорбление и эмоциональная оценка |
+| Публичная запись, документ или цитата | Размытый лозунг без проверяемого содержания |
 
-offscreen: supports background audio processing and transcription workflows.
+Например, «Инфляция достигла 9,1% в 2022 году» — проверяемое утверждение. Фраза «Это лучший экономический план» — субъективная оценка.
 
-## limitations and warnings
+## Вердикты
 
-fact-checking is inherently imperfect! generated verdicts may occasionally be incorrect, incomplete, or based on outdated information. if you're unsure about something, independently evaluate it and consult original sources when making decisions!
+| Вердикт | Значение |
+|---|---|
+| `TRUE` | Источники подтверждают утверждение |
+| `SUBSTANTIALLY TRUE` | Основная мысль верна, но есть небольшая неточность или пропущенный контекст |
+| `FALSE` | Надёжные источники противоречат утверждению |
+| `MISLEADING` | Отдельные факты могут быть верны, но формулировка создаёт неверное впечатление |
+| `UNVERIFIABLE` | Данных недостаточно, они неоднозначны или не относятся к нужной дате |
 
-this extension is as an informational tool and NOT a definitive authority !
+Уровни `HIGH`, `MEDIUM` и `LOW` показывают уверенность системы, а не важность заявления. Отдельный показатель **Speaker conviction** описывает категоричность речи и не является доказательством правдивости.
 
-### requirements
+## Языки
 
-* Chrome Manifest V3
-* User-provided AI API key
-* Modern Chromium-based browser
+Доступны: английский, испанский, французский, немецкий, итальянский, португальский, нидерландский, хинди, японский, китайский, арабский, корейский, русский, польский, шведский и турецкий.
 
+## Данные и приватность
 
-## contributing
-would love advice, any features you'd like, and any edge cases you've found! 
+| Данные | Куда передаются | Зачем |
+|---|---|---|
+| Звук активной вкладки | Deepgram | Распознавание речи и разделение спикеров |
+| Текстовые фрагменты расшифровки | Выбранный AI-провайдер | Выделение и оценка утверждений |
+| Поисковые запросы по утверждениям | Backend InTruth / Serper | Поиск внешних подтверждений |
+| Домен найденного источника | Backend InTruth | Получение метки медиасмещённости |
+| API-ключ Anthropic или Zen | Локальное хранилище Chrome и соответствующий провайдер | Авторизация прямых API-запросов |
 
-## license
-view tab
+Захват начинается только после нажатия пользователем кнопки запуска. Ключи сохраняются в `chrome.storage.local`; расширение не отправляет ключ Anthropic в OpenCode Zen и наоборот. Не используйте чувствительные записи без согласия участников и ознакомьтесь с политиками всех задействованных сервисов.
+
+## Разрешения расширения
+
+| Разрешение | Для чего нужно |
+|---|---|
+| `activeTab` | Работа с выбранной пользователем вкладкой |
+| `tabCapture` | Захват её звука после явного запуска |
+| `offscreen` | Фоновая обработка аудио в Manifest V3 |
+| `storage` | Локальное хранение настроек и API-ключей |
+
+Скрипты интерфейса загружаются только на поддерживаемых доменах. Сетевые разрешения ограничены Anthropic, OpenCode Zen, Deepgram, backend InTruth и ресурсами шрифтов.
+
+## Структура проекта
+
+- `realtime-factcheck/manifest.json` — Manifest V3 и разрешения.
+- `realtime-factcheck/src/popup/` — выбор провайдера, модели, ключа и языка.
+- `realtime-factcheck/src/background/service-worker-ex.js` — оркестрация, поиск и адаптеры AI API.
+- `realtime-factcheck/src/offscreen/` — захват аудио и WebSocket Deepgram.
+- `realtime-factcheck/src/content/overlay.js` — интерактивная панель поверх страницы.
+- `realtime-factcheck/src/content/lexical-features.js` — признаки категоричности речи.
+- `realtime-factcheck/src/content/session-export.js` — журнал сессии и HTML-экспорт.
+- `scripts/verify.mjs` — статическая и мок-интеграционная проверка сборки.
+
+## Разработка и проверка
+
+Проект написан на vanilla JavaScript и не требует сборщика или установки npm-зависимостей. Нужен только современный Node.js для локальной проверки:
+
+```bash
+node scripts/verify.mjs
+```
+
+Скрипт проверяет синтаксис JavaScript, корректность манифеста и всех ссылок на файлы, соответствие DOM-элементов popup-коду, непустые системные промпты и формирование запросов для Anthropic и четырёх API-форматов OpenCode Zen.
+
+После проверки загрузите каталог `realtime-factcheck` как распакованное расширение и выполните короткий ручной smoke-тест на поддерживаемом видео. Для реальной расшифровки и AI-оценки нужен доступ к внешним API.
+
+## Ограничения
+
+> [!WARNING]
+> AI-фактчекинг может ошибаться, упускать контекст, опираться на устаревшие или слабые источники. Не используйте вердикт InTruth как единственное основание для медицинских, юридических, финансовых или общественно значимых решений.
+
+- Качество зависит от звука, языка, диаризации, модели и доступности поисковых материалов.
+- Веб-сниппет не заменяет чтение первоисточника; всегда переходите по ссылкам.
+- Метка медиасмещённости характеризует источник, а не автоматически истинность конкретной публикации.
+- Бесплатные модели Zen, их лимиты и доступность могут меняться.
+- Для работы нужны интернет, backend InTruth и сторонние API.
+
+## Участие в разработке
+
+Сообщения об ошибках, идеи и pull request приветствуются. Для изменения логики вердиктов приложите воспроизводимый пример: ссылку на видео, таймкод, язык, выбранного провайдера и ожидаемое поведение. Никогда не публикуйте API-ключи в issue, логах или скриншотах.
+
+## Лицензия и авторство
+
+Код распространяется для **личного, образовательного и исследовательского использования**. Коммерческое использование запрещено без явного письменного разрешения автора. При публичном использовании или распространении необходимо сохранить уведомление об авторских правах, указать **Risha Panigrahi** и дать ссылку на [оригинальный репозиторий](https://github.com/rpanigrahi222/intruth-factcheck).
+
+Полный текст условий находится в файле [`LICENSE`](./LICENSE).
+
+---
+
+<div align="center">
+  <strong>Проверяйте источники. Сохраняйте контекст. Не принимайте уверенность модели за истину.</strong>
+</div>

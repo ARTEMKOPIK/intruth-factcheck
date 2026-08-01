@@ -15,8 +15,32 @@
 
     <div class="keys-section" id="keysSection">
       <div class="key-field">
-        <label class="key-label">Anthropic API Key</label>
-        <input class="key-input" id="anthropicKey" type="password" placeholder="sk-ant-..." autocomplete="off"/>
+        <label class="key-label">AI provider</label>
+        <select class="key-input key-select" id="providerSelect">
+          <option value="anthropic">Anthropic</option>
+          <option value="opencode-zen">OpenCode Zen</option>
+        </select>
+      </div>
+      <div class="key-field">
+        <label class="key-label" id="apiKeyLabel">Anthropic API Key</label>
+        <input class="key-input" id="apiKey" type="password" placeholder="sk-ant-..." autocomplete="off"/>
+      </div>
+      <div class="key-field" id="zenModelField" style="display:none">
+        <label class="key-label">OpenCode Zen model</label>
+        <input class="key-input" id="zenModel" type="text" list="zenModelOptions" placeholder="deepseek-v4-flash-free" autocomplete="off"/>
+        <datalist id="zenModelOptions">
+          <option value="deepseek-v4-flash-free"></option>
+          <option value="nemotron-3-ultra-free"></option>
+          <option value="mimo-v2.5-free"></option>
+          <option value="laguna-s-2.1-free"></option>
+          <option value="ling-3.0-flash-free"></option>
+          <option value="north-mini-code-free"></option>
+          <option value="big-pickle"></option>
+          <option value="claude-haiku-4-5"></option>
+          <option value="claude-sonnet-5"></option>
+          <option value="gpt-5.6-luna"></option>
+          <option value="gemini-3.6-flash"></option>
+        </datalist>
       </div>
       <div class="key-field">
         <label class="key-label">Language</label>
@@ -45,7 +69,7 @@
       <div class="key-hint" id="keyHint"></div>
     </div>
 
-    <button class="toggle-btn" id="toggleBtn">Start Fact-Checking</button>
+    <button class="toggle-btn" id="toggleBtn" disabled>Start Fact-Checking</button>
   </div>
   <script src="popup.js"></script>
 </body>
