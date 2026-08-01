@@ -1,14 +1,15 @@
 {
   "manifest_version": 3,
   "name": "InTruth",
-  "version": "2.0.0",
-  "description": "Modern real-time fact-checking with evidence-backed AI verdicts",
+  "version": "2.1.0",
+  "description": "Real-time fact-checking for video and live audio on any website",
 
   "permissions": [
     "activeTab",
     "storage",
     "tabCapture",
-    "offscreen"
+    "offscreen",
+    "scripting"
   ],
 
   "host_permissions": [
@@ -33,24 +34,6 @@
       "128": "realtime-factcheck/assets/icon128.png"
     }
   },
-
-  "content_scripts": [
-    {
-      "matches": [
-        "https://www.youtube.com/*",
-        "https://www.jubileemedia.com/*",
-        "https://*.jubilee.com/*"
-      ],
-      "js": [
-        "realtime-factcheck/src/content/lexical-features.js",
-        "realtime-factcheck/src/content/session-export.js",
-        "realtime-factcheck/src/content/overlay.js"
-      ],
-      "css": [
-        "realtime-factcheck/src/content/overlay.css"
-      ]
-    }
-  ],
 
   "icons": {
     "16": "realtime-factcheck/assets/icon16.png",

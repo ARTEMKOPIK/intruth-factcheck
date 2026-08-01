@@ -1038,15 +1038,52 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 // ── Start / stop ──────────────────────────────────────────────────────────────
 
-function isSupportedTabUrl(rawUrl) {
+function isInjectableTabUrl(rawUrl) {
   try {
-    const { hostname } = new URL(rawUrl || '');
-    return hostname === 'www.youtube.com'
-      || hostname === 'www.jubileemedia.com'
-      || hostname === 'jubilee.com'
-      || hostname.endsWith('.jubilee.com');
+    const { protocol } = new URL(rawUrl || '');
+    return protocol === 'http:' || protocol === 'https:';
   } catch {
     return false;
+  }
+}
+
+function getExtensionResourcePath(relativePath) {
+  const manifest = chrome.runtime.getManifest?.();
+  const workerPath = manifest?.background?.service_worker
+    || 'src/background/service-worker-ex.js';
+  const marker = 'src/background/';
+  const markerIndex = workerPath.lastIndexOf(marker);
+  const extensionPrefix = markerIndex >= 0 ? workerPath.slice(0, markerIndex) : '';
+  return extensionPrefix + relativePath.replace(/^\//, '');
+}
+
+async function isFactCheckContentReady(tabId) {
+  try {
+    const response = await chrome.tabs.sendMessage(tabId, { type: 'PING_FACTCHECK' });
+    return response?.ready === true;
+  } catch {
+    return false;
+  }
+}
+
+async function ensureFactCheckContent(tabId) {
+  if (await isFactCheckContentReady(tabId)) return;
+
+  await chrome.scripting.insertCSS({
+    target: { tabId },
+    files: [getExtensionResourcePath('src/content/overlay.css')],
+  });
+  await chrome.scripting.executeScript({
+    target: { tabId },
+    files: [
+      getExtensionResourcePath('src/content/lexical-features.js'),
+      getExtensionResourcePath('src/content/session-export.js'),
+      getExtensionResourcePath('src/content/overlay.js'),
+    ],
+  });
+
+  if (!await isFactCheckContentReady(tabId)) {
+    throw new Error('The InTruth interface could not initialize on this page.');
   }
 }
 
@@ -1065,8 +1102,16 @@ async function startFactCheck() {
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab) throw new Error('No active tab found.');
-  if (!isSupportedTabUrl(tab.url)) {
-    throw new Error('Open a supported YouTube or Jubilee page before starting fact-checking.');
+  if (!isInjectableTabUrl(tab.url)) {
+    throw new Error('Open a regular HTTP or HTTPS page with a video before starting fact-checking.');
+  }
+  try {
+    await ensureFactCheckContent(tab.id);
+  } catch (error) {
+    throw new Error(
+      'InTruth cannot access this browser-protected page. Open the video on a regular website and try again.'
+      + (error?.message ? ` (${error.message})` : ''),
+    );
   }
   activeTabId = tab.id;
 

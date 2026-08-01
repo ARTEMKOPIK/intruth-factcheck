@@ -928,7 +928,11 @@ function makeDraggable(panel) {
 }
 
 // ── Messages ──────────────────────────────────────────────────────────────────
-chrome.runtime.onMessage.addListener((msg) => {
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg.type === 'PING_FACTCHECK') {
+    sendResponse({ ready: true });
+    return;
+  }
   console.log('[overlay] message received:', msg.type);
   switch (msg.type) {
 
